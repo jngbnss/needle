@@ -1,0 +1,35 @@
+name: needle-backend
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: needle_backend
+      POSTGRES_USER: needle_backend
+      POSTGRES_PASSWORD: ${BACKEND_DB_PASSWORD:?Set BACKEND_DB_PASSWORD in backend/.env}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - backend-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U needle_backend -d needle_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  backend:
+    build: .
+    environment:
+      BACKEND_DB_URL: jdbc:postgresql://db:5432/needle_backend
+      BACKEND_DB_USER: needle_backend
+      BACKEND_DB_PASSWORD: ${BACKEND_DB_PASSWORD:?Set BACKEND_DB_PASSWORD in backend/.env}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  backend-data:
