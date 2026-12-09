@@ -20,7 +20,8 @@ docker compose up --build -d
 Invoke-RestMethod http://localhost:8080/api/health
 ```
 
-정상 응답은 `{"status":"UP"}`이다. PostgreSQL 연결도 확인하며 내부 연결 정보는 노출하지 않는다.
+정상 응답은 `status`가 `UP`인 JSON이다. Spring의 `groups` 필드가 함께 포함될 수 있다.
+PostgreSQL 연결도 확인하며 내부 연결 정보는 노출하지 않는다.
 첫 실행은 이미지·Gradle 의존성 다운로드와 빌드 시간이 필요하다.
 
 ```powershell

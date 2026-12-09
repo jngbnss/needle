@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.boot.json.JsonParserFactory;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,7 +37,10 @@ class BackendApplicationTests {
         try (var client = HttpClient.newHttpClient()) {
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
             assertEquals(200, response.statusCode());
-            assertEquals("{\"status\":\"UP\"}", response.body());
+            var body = JsonParserFactory.getJsonParser().parseMap(response.body());
+            assertEquals("UP", body.get("status"));
+            assertFalse(body.containsKey("components"));
+            assertFalse(body.containsKey("details"));
         }
     }
 
