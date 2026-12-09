@@ -2,7 +2,7 @@ spring:
   application:
     name: needle-backend
   datasource:
-    url: ${BACKEND_DB_URL:jdbc:postgresql://localhost:5434/needle_backend}
+    url: ${BACKEND_DB_URL:jdbc:postgresql://localhost:5435/needle_backend}
     username: ${BACKEND_DB_USER:needle_backend}
     password: ${BACKEND_DB_PASSWORD}
     hikari:

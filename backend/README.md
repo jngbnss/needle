@@ -50,14 +50,15 @@ Linux/macOS에서는 환경변수를 `export`하고 `./gradlew`를 사용한다.
 
 | 환경변수 | 기본값 / 설명 |
 |---|---|
-| BACKEND_DB_URL | `jdbc:postgresql://localhost:5434/needle_backend` |
+| BACKEND_DB_URL | `jdbc:postgresql://localhost:5435/needle_backend` |
+| BACKEND_DB_PORT | Compose DB 포트, 기본 `5435`. 변경 시 로컬 Java의 BACKEND_DB_URL도 맞춘다 |
 | BACKEND_DB_USER | `needle_backend` |
 | BACKEND_DB_PASSWORD | 필수, 기본값 없음 |
 | PORT | `8080` |
 
 ## DB와 기존 AI의 관계
 
-백엔드 개발 DB는 `localhost:5434/needle_backend`이며 전용 `backend-data` 볼륨을 쓴다.
+백엔드 개발 DB는 `localhost:5435/needle_backend`이며 전용 `backend-data` 볼륨을 쓴다.
 루트 Compose의 AI DB·Ollama·기존 데이터에는 손대지 않는다. 두 Compose 프로젝트는 각각 실행한다.
 두 명이 새 서버를 처음 실행할 때 예전 백엔드 스키마나 Flyway 이력과 충돌하지 않도록 분리했다.
 나중에 Spring이 기존 AI HTTP API를 호출한다. 백엔드와 AI DB 사이의 직접 JOIN은 하지 않는다.
