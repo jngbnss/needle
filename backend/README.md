@@ -1,0 +1,72 @@
+# Needle 백엔드 — 1단계
+
+Java 21 · Spring Boot 4.1.3 · Gradle Wrapper · PostgreSQL 17 · Flyway.
+이번 단계는 서버 실행, 사용자 테이블 생성, DB 연결을 확인하는 health API까지다.
+인증·문서·채팅 API는 다음 단계에서 구현한다. 이전 backend 코드를 복사하지 않았다.
+
+## Docker로 실행
+
+Docker Desktop이 실행 중이어야 한다. 저장소 루트에서:
+
+```powershell
+cd backend
+Copy-Item .env.example .env
+```
+
+`.env`의 `BACKEND_DB_PASSWORD`를 로컬 개발용 비밀번호로 바꾼다.
+
+```powershell
+docker compose up --build -d
+Invoke-RestMethod http://localhost:8080/api/health
+```
+
+정상 응답은 `status`가 `UP`인 JSON이다. Spring의 `groups` 필드가 함께 포함될 수 있다.
+PostgreSQL 연결도 확인하며 내부 연결 정보는 노출하지 않는다.
+첫 실행은 이미지·Gradle 의존성 다운로드와 빌드 시간이 필요하다.
+
+```powershell
+docker compose logs backend
+docker compose down
+```
+
+`down` 후 다시 시작해도 DB 볼륨과 데이터는 유지된다. `down -v`는 데이터를 삭제하므로 평소 실행 절차에 넣지 않는다.
+볼륨 생성 후 `.env`의 비밀번호만 바꾸면 기존 DB 비밀번호가 변경되지 않는다.
+
+## 로컬 Java로 개발·테스트
+
+Java 21이 필요하다. 아래 명령은 모두 `backend/`에서 같은 PowerShell 세션으로 실행한다.
+
+```powershell
+# backend/.env에 설정한 값과 같게 지정한다. Gradle은 .env를 자동으로 읽지 않는다.
+$env:BACKEND_DB_PASSWORD = '본인이 설정한 로컬 개발 비밀번호'
+docker compose up -d db
+.\gradlew.bat check bootJar
+.\gradlew.bat bootRun
+```
+
+Docker로 실행 중인 backend가 8080을 사용한다면 `docker compose stop backend` 후 `bootRun`을 실행한다.
+Linux/macOS에서는 환경변수를 `export`하고 `./gradlew`를 사용한다.
+테스트는 실제 PostgreSQL에 연결하며 health HTTP 응답, 마이그레이션 재실행 시 데이터 유지, 이메일 중복·역할 제약을 확인한다.
+테스트는 `example.test`의 임의 이메일만 만들고 정리한다. 개발용 DB에서 실행한다.
+
+| 환경변수 | 기본값 / 설명 |
+|---|---|
+| BACKEND_DB_URL | `jdbc:postgresql://localhost:5435/needle_backend` |
+| BACKEND_DB_PORT | Compose DB 포트, 기본 `5435`. 변경 시 로컬 Java의 BACKEND_DB_URL도 맞춘다 |
+| BACKEND_DB_USER | `needle_backend` |
+| BACKEND_DB_PASSWORD | 필수, 기본값 없음 |
+| PORT | `8080` |
+
+## DB와 기존 AI의 관계
+
+백엔드 개발 DB는 `localhost:5435/needle_backend`이며 전용 `backend-data` 볼륨을 쓴다.
+루트 Compose의 AI DB·Ollama·기존 데이터에는 손대지 않는다. 두 Compose 프로젝트는 각각 실행한다.
+두 명이 새 서버를 처음 실행할 때 예전 백엔드 스키마나 Flyway 이력과 충돌하지 않도록 분리했다.
+나중에 Spring이 기존 AI HTTP API를 호출한다. 백엔드와 AI DB 사이의 직접 JOIN은 하지 않는다.
+
+Flyway가 `backend` 스키마와 `backend.users`를 만든다. `V1__create_users.sql`은 첫 적용 후 수정하지 않고 후속 V2 파일을 추가한다.
+개발 DB 계정은 전용 DB의 소유자다. 외부 운영 전에는 마이그레이션 계정과 앱 실행 계정의 권한을 분리한다.
+현재는 인증을 구현하지 않았고 health만 노출한다. 2단계에서 세션·비밀번호 해시·CSRF와 사용자 API를 추가한다.
+
+프론트의 기존 `/api` → `localhost:8080` 중계는 그대로 사용할 수 있다.
+PR CI는 PostgreSQL 서비스로 테스트와 JAR 빌드를 수행한다.
