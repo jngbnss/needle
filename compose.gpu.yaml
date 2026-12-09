@@ -1,0 +1,10 @@
+# NVIDIA GPU를 사용할 팀원만 기본 Compose에 이 파일을 추가한다.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

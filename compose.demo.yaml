@@ -1,0 +1,49 @@
+services:
+  demo-db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_ADMIN_USER}
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./infra/demo/prepare-db.sh:/demo/prepare-db.sh:ro
+      - ./db/init/03-create-document-chunks.sql:/demo/schema.sql:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["sed 's/\r$$//' /demo/prepare-db.sh | /bin/sh"]
+    restart: "no"
+
+  demo-seed:
+    build:
+      context: ./ai
+      dockerfile: Dockerfile
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: needle_demo_chat
+      PGUSER: ai_user
+      PGPASSWORD: ${AI_DB_PASSWORD}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-bge-m3:latest}
+    depends_on:
+      demo-db:
+        condition: service_completed_successfully
+      ollama-init:
+        condition: service_completed_successfully
+    command: ["python", "-m", "app.seed_demo"]
+    restart: "no"
+
+  ai-server:
+    environment:
+      ENABLE_DEV_CHAT: "true"
+      DEV_CHAT_DATABASE_URL: "dbname=needle_demo_chat"
+      ENABLE_INTERNAL_CHAT: ${ENABLE_INTERNAL_CHAT:-false}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      OLLAMA_CHAT_TIMEOUT_SECONDS: "210"
+    depends_on:
+      demo-seed:
+        condition: service_completed_successfully
