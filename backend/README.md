@@ -4,6 +4,16 @@ Java 21 · Spring Boot 4.1.3 · Gradle Wrapper · PostgreSQL 17 · Flyway.
 이번 단계는 서버 실행, 사용자 테이블 생성, DB 연결을 확인하는 health API까지다.
 인증·문서·채팅 API는 다음 단계에서 구현한다. 이전 backend 코드를 복사하지 않았다.
 
+## 엔티티 학습용 기본 환경
+
+- `spring-boot-hibernate`로 순수 JPA의 `EntityManager`를 사용한다. Spring Data JPA는 추가하지 않았다.
+- Lombok은 main/test의 `compileOnly`와 `annotationProcessor`에 설정했다.
+- 입력 검증을 위한 Bean Validation 의존성도 준비했다.
+- Hibernate의 `ddl-auto`는 `validate`다. 테이블 변경은 Flyway SQL로만 한다.
+- `open-in-view`는 껐다. DB 작업은 서비스의 트랜잭션 안에서 진행한다.
+- IntelliJ에서 `backend/build.gradle`을 Gradle 프로젝트로 연결하고 Gradle JVM은 Java 21, 배포본은 Wrapper를 사용한다. Lombok 플러그인과 annotation processing이 활성화되어 있어야 한다.
+- 작성 중인 엔티티에 ID가 없거나 대응 테이블이 아직 없으면 컴파일 성공과 별개로 서버 시작은 실패할 수 있다. 엔티티·마이그레이션을 완성한 뒤 DB 통합 테스트를 실행한다. 이를 피하려고 스키마 자동 생성을 켜지 않는다.
+
 ## Docker로 실행
 
 Docker Desktop이 실행 중이어야 한다. 저장소 루트에서:
