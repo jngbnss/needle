@@ -48,13 +48,14 @@ class BackendApplicationTests {
     void rerunningMigrationsPreservesUserData() {
         String email = UUID.randomUUID() + "@example.test";
         try {
-            jdbc.update("INSERT INTO backend.users (name, email, password_hash) VALUES (?, ?, ?)",
+            jdbc.update("INSERT INTO backend.users (name, email, password_hash, department_id) "
+                            + "VALUES (?, ?, ?, (SELECT id FROM backend.departments WHERE name = '미배정'))",
                     "Migration test", email, "test-only-placeholder");
             assertEquals(0, flyway.migrate().migrationsExecuted);
             assertEquals(1, jdbc.queryForObject(
                     "SELECT count(*) FROM backend.users WHERE email = ?", Integer.class, email));
-            assertEquals(1, jdbc.queryForObject(
-                    "SELECT count(*) FROM backend.flyway_schema_history WHERE version = '1' AND success",
+            assertEquals(2, jdbc.queryForObject(
+                    "SELECT count(*) FROM backend.flyway_schema_history WHERE version IN ('1', '2') AND success",
                     Integer.class));
         } finally {
             jdbc.update("DELETE FROM backend.users WHERE email = ?", email);
@@ -65,12 +66,14 @@ class BackendApplicationTests {
     void databaseRejectsDuplicateEmailsAndInvalidRoles() {
         String email = UUID.randomUUID() + "@example.test";
         try {
-            jdbc.update("INSERT INTO backend.users (name, email, password_hash) VALUES (?, ?, ?)",
+            jdbc.update("INSERT INTO backend.users (name, email, password_hash, department_id) "
+                            + "VALUES (?, ?, ?, (SELECT id FROM backend.departments WHERE name = '미배정'))",
                     "Constraint test", email, "test-only-placeholder");
-            assertEquals("USER", jdbc.queryForObject(
+            assertEquals("EMPLOYEE", jdbc.queryForObject(
                     "SELECT role FROM backend.users WHERE email = ?", String.class, email));
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-                    "INSERT INTO backend.users (name, email, password_hash) VALUES (?, ?, ?)",
+                    "INSERT INTO backend.users (name, email, password_hash, department_id) "
+                            + "VALUES (?, ?, ?, (SELECT id FROM backend.departments WHERE name = '미배정'))",
                     "Duplicate", email, "test-only-placeholder"));
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
                     "UPDATE backend.users SET role = 'OWNER' WHERE email = ?", email));
