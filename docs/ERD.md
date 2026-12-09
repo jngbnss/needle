@@ -2,7 +2,7 @@
 
 ## 회원·부서 ERD — 새 백엔드 구현 목표
 
-2026-12-09. [요구사항](AUTH_REQUIREMENTS.md), [회원가입 API](api/AUTH_API.md)를 구현하기 위한 설계다. **아래 부서·역할·승인 상태 확장은 아직 DB에 적용되지 않았다.**
+2026-12-09. [요구사항](AUTH_REQUIREMENTS.md), [회원가입 API](api/AUTH_API.md)에 맞춰 V2 마이그레이션과 JPA 매핑을 구현했다. **실제 환경의 DB는 해당 서버가 새 버전으로 시작될 때 V2를 적용한다.** 로그인·권한 관리 API는 아직 구현하지 않았다.
 
 ```mermaid
 erDiagram
@@ -33,7 +33,7 @@ erDiagram
 - `password_hash`는 원문 비밀번호가 아니다. 역할·상태 기본값은 `EMPLOYEE / PENDING`이다.
 - 최고관리자는 서버 측 별도 초기 생성 절차로 `SUPER_ADMIN / ACTIVE`를 부여한다. 일반 가입 요청으로 만들지 않는다.
 
-### 현재 V1과 V2 변경 계획
+### V1에서 V2로 변경하는 내용
 
 현재 `V1__create_users.sql`에는 부서·상태가 없고 역할은 `USER / ADMIN`이다. V1을 수정하지 않고 V2를 추가한다.
 
