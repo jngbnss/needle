@@ -102,17 +102,21 @@ export async function request(
   path,
   { method = 'GET', body, headers = {}, skipSessionExpiry = false, useServerErrorMessage = false, ...rest } = {}
 ) {
+  // 파일 업로드(FormData)는 브라우저가 형식을 정하므로 그대로 보냄
+  const isFormData = body instanceof FormData
+  const isJson = body !== undefined && !isFormData
+
   let response
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers: {
         // body가 있을 때만 JSON 형식이라고 알려줍니다.
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(isJson && { 'Content-Type': 'application/json' }),
         ...headers,
       },
       // JS 객체는 그대로 보낼 수 없어서 JSON 문자열로 바꿔서 보냅니다.
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isJson ? JSON.stringify(body) : body,
       ...rest,
     })
   } catch (err) {
