@@ -1,0 +1,129 @@
+.chat {
+    max-width: 760px;
+}
+
+.chat-help {
+    color: #666;
+    font-size: 14px;
+}
+
+.chat-samples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.chat-samples button {
+    padding: 6px 10px;
+    border: 1px solid #ccc;
+    border-radius: 16px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.chat-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.chat-form textarea {
+    width: 100%;
+    padding: 10px;
+    font-size: 16px;
+    font-family: inherit;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    resize: vertical;
+}
+
+.chat-form-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.chat-form-footer button {
+    padding: 8px 16px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.chat-count {
+    font-size: 13px;
+    color: #666;
+}
+
+.chat-count.over,
+.chat-error {
+    color: #d32f2f;
+}
+
+.chat-error {
+    margin: 0;
+    font-size: 14px;
+}
+
+.chat-status {
+    margin-top: 16px;
+    color: #444;
+}
+
+.chat-error-box {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid #f5c2c2;
+    border-radius: 4px;
+    background: #fdf0f0;
+}
+
+.chat-request-id {
+    font-size: 12px;
+    color: #666;
+}
+
+.chat-answer {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid #e0e0e0;
+}
+
+.chat-asked {
+    font-weight: 600;
+}
+
+/* 줄바꿈 유지, 긴 단어는 줄바꿈 (모바일 가로 넘침 방지) */
+.chat-answer-text,
+.chat-sources blockquote {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.chat-answer h2 {
+    font-size: 16px;
+    margin-bottom: 4px;
+}
+
+.chat-sources {
+    list-style: none;
+    padding: 0;
+}
+
+.chat-sources li {
+    margin-bottom: 12px;
+}
+
+.chat-source-meta {
+    margin: 0 0 4px;
+    font-size: 13px;
+    color: #666;
+    overflow-wrap: anywhere;
+}
+
+.chat-sources blockquote {
+    margin: 0;
+    padding: 8px 12px;
+    border-left: 3px solid #ccc;
+    background: #fafafa;
+}

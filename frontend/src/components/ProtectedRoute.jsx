@@ -1,7 +1,8 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext.jsx";
+import Forbidden from "../pages/Forbidden.jsx";
 
-function ProtectedRoute({ children }) {
+function ProtectedRoute({ children,  allowedRoles }) {
     const { user, isChecking } = useAuth()
 
     if (isChecking) {
@@ -12,6 +13,10 @@ function ProtectedRoute({ children }) {
         return <Navigate to="/login" replace />
     }
 
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
+        return <Forbidden />
+    }
+    
     return children
 }
 
