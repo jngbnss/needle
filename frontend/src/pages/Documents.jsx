@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { getDocuments } from '../api/documents.js'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { canManage } from '../utils/roles.js'
@@ -7,6 +7,8 @@ import './Documents.css'
 
 function Documents () {
     const { user } = useAuth()
+    // 문서 등록 화면에서 넘어왔으면 방금 등록한 파일 이름
+    const uploadedName = useLocation().state?.uploadedName
     const [documents, setDocuments] = useState([])
     const [status, setStatus] = useState('loading') // loading | done | error
     const [error, setError] = useState('')
@@ -50,7 +52,9 @@ function Documents () {
                     </Link>
                 )}
             </div>
-
+            
+            {uploadedName && <p className="documents-success">'{uploadedName}' 문서를 등록했습니다.</p>}
+            
             {status === 'loading' && <p role="status">문서를 불러오는 중입니다...</p>}
 
             {status === 'error' && (

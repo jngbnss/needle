@@ -18,9 +18,9 @@ function loginAs(role) {
     useAuth.mockReturnValue({ user: { name: '강다영', role } })
 }
 
-function renderDocuments() {
+function renderDocuments(state) {
     render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[{ pathname: '/documents', state }]}>
             <Documents />
         </MemoryRouter>
     )
@@ -101,6 +101,22 @@ describe('문서함 화면', () => {
 
             await screen.findByText('guide.txt')
             expect(screen.queryByRole('link', { name: '문서 등록' })).not.toBeInTheDocument()
+        })
+    })
+     describe('등록 완료 안내', () => {
+        it('문서 등록 화면에서 넘어오면 등록한 파일 이름을 안내한다', async () => {
+            getDocuments.mockResolvedValue(DOCUMENTS)
+            renderDocuments({ uploadedName: 'guide.txt' })
+
+            expect(screen.getByText("'guide.txt' 문서를 등록했습니다.")).toBeInTheDocument()
+        })
+
+        it('그냥 들어오면 등록 완료 안내를 보여주지 않는다', async () => {
+            getDocuments.mockResolvedValue(DOCUMENTS)
+            renderDocuments()
+
+            await screen.findByText('guide.txt')
+            expect(screen.queryByText(/문서를 등록했습니다/)).not.toBeInTheDocument()
         })
     })
 })

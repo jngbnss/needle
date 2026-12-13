@@ -53,3 +53,10 @@
     background: #fdf0f0;
     color: #b42318;
 }
+
+.documents-success {
+    padding: 10px 12px;
+    border-radius: 4px;
+    background: #ecf8ef;
+    color: #1e6b34;
+}
