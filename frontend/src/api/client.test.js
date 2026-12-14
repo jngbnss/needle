@@ -75,6 +75,18 @@ describe('request', () => {
 
             expect(fetchMock.mock.calls[0][1].headers['Content-Type']).toBeUndefined()
         })
+
+        it('FormData는 그대로 보내고 Content-Type을 붙이지 않는다', async () => {
+            respondJson(201, {})
+            const formData = new FormData()
+            formData.append('file', new File(['내용'], 'guide.txt', { type: 'text/plain' }))
+
+            await request('/documents', { method: 'POST', body: formData })
+
+            const options = fetchMock.mock.calls[0][1]
+            expect(options.body).toBe(formData)
+            expect(options.headers['Content-Type']).toBeUndefined()
+        })
     })
 
     describe('서버 연결 실패', () => {
