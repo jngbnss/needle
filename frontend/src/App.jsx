@@ -1,24 +1,45 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import Home from './pages/Home.jsx'
 import Signup from './pages/Signup.jsx'
 import Login from './pages/Login.jsx'
+import Documents from './pages/Documents.jsx'
+import DocumentUpload from './pages/DocumentUpload.jsx'
+import Chat from './pages/Chat.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
+import Layout from './components/Layout.jsx'
+import { MANAGE_ROLES } from './utils/roles.js'
 
-// App은 앱의 최상위 컴포넌트입니다.
-// 라우터(react-router)를 붙이면 여기서 페이지에 맞는 주소(path)를 보여주게 됨.
 function App() {
   return (
     <Routes>
-      <Route 
-        path="/"
+      {/* 로그인 없이 접근 가능 */}
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
+
+      {/* 로그인해야 접근 가능: Layout(헤더) 안에 표시됨 */}
+      <Route
         element={
           <ProtectedRoute>
-            <Home />
+            <Layout />
           </ProtectedRoute>
-          } 
+        }
+      >
+        <Route path="/" element={<Home />} />
+        <Route path="/documents" element={<Documents />} />
+        <Route path="/chat" element={<Chat />} />
+        {/* 매니저, 관리자만 들어올 수 있음(직원은 권한없음 화면) */}
+        <Route 
+          path="/documents/new"
+          element={
+            <ProtectedRoute allowedRoles={MANAGE_ROLES}>
+              <DocumentUpload />
+            </ProtectedRoute>
+          }
         />
-      <Route path="/login" element={<Login />} />
-      <Route path='/signup' element={<Signup />} />
+      </Route>
+
+      {/* 없는 주소는 홈 */}
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

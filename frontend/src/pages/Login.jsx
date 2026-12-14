@@ -6,7 +6,7 @@ import { useAuth } from "../contexts/AuthContext.jsx"
 
 // 이메일, 비밀번호, 에러메세지, 로그인 요청 중인지
 function Login() {
-    const { login, user, isChecking } = useAuth()
+    const { login, user, isChecking, sessionExpired } = useAuth()
     const navigate = useNavigate()
     const location = useLocation()
     const signupEmail = location.state?.signupEmail
@@ -47,6 +47,9 @@ function Login() {
             <form className="login-form" onSubmit={handleSubmit}>
                 <h1>Needle 로그인</h1>
                 {signupEmail && <p className="login-success">가입이 완료되었습니다. 로그인해주세요</p>}
+                {sessionExpired && (
+                    <p className="login-error" role="alert">세션이 만료되었습니다. 다시 로그인해주세요.</p>
+                )}
 
                 <label htmlFor="email">이메일</label>
                 <input 
