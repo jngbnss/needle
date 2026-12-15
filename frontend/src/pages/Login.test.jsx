@@ -55,7 +55,7 @@ describe('로그인 화면', () => {
         it('회원가입 직후에는 가입 완료 안내와 이메일을 미리 채운다', () => {
             renderLogin({ signupEmail: 'new@needle.com' })
 
-            expect(screen.getByText(/가입이 완료되었습니다/)).toBeInTheDocument()
+            expect(screen.getByText(/관리자 승인 후 로그인/)).toBeInTheDocument()
             expect(screen.getByLabelText('이메일')).toHaveValue('new@needle.com')
         })
     })

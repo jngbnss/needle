@@ -46,7 +46,7 @@ function Login() {
         <main className="login-page">
             <form className="login-form" onSubmit={handleSubmit}>
                 <h1>Needle 로그인</h1>
-                {signupEmail && <p className="login-success">가입이 완료되었습니다. 로그인해주세요</p>}
+                {signupEmail && <p className="login-success">가입 신청이 접수되었습니다. 관리자 승인 후 로그인해주세요.</p>}
                 {sessionExpired && (
                     <p className="login-error" role="alert">세션이 만료되었습니다. 다시 로그인해주세요.</p>
                 )}

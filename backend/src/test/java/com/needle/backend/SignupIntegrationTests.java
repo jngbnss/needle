@@ -1,6 +1,6 @@
 package com.needle.backend;
 
-import com.needle.backend.domain.user.SignupRequest;
+import com.needle.backend.domain.user.dto.SignupRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +18,8 @@ import tools.jackson.core.json.JsonFactory;
 import tools.jackson.core.json.JsonWriteFeature;
 
 import java.net.URI;
+import java.net.CookieManager;
+import java.net.CookiePolicy;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -69,13 +71,54 @@ class SignupIntegrationTests {
 
     private HttpResponse<String> send(String method, String path, String body, String contentType)
             throws Exception {
-        var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-                .timeout(Duration.ofSeconds(20));
-        if (contentType != null) builder.header("Content-Type", contentType);
-        builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
-                : HttpRequest.BodyPublishers.ofString(body));
-        try (var client = HttpClient.newHttpClient()) {
-            return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        byte[] bytes = null;
+        if (body != null) {
+            bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        }
+        return sendBytes(method, path, bytes, contentType);
+    }
+
+    // 각 요청마다 별도 브라우저처럼 쿠키와 CSRF 토큰을 준비한다.
+    // 잘못된 JSON/파일 형식 검사는 CSRF 검사를 통과한 뒤 컨트롤러까지 도달해야 한다.
+    private HttpResponse<String> sendBytes(
+            String method, String path, byte[] body, String contentType
+    ) throws Exception {
+        CookieManager cookies = new CookieManager();
+        cookies.setCookiePolicy(CookiePolicy.ACCEPT_ALL);
+        try (HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build()) {
+            HttpRequest.Builder builder = HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + port + path))
+                    .timeout(Duration.ofSeconds(20));
+            if (contentType != null) {
+                builder.header("Content-Type", contentType);
+            }
+            if (!"GET".equals(method)) {
+                HttpRequest tokenRequest = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/api/auth/csrf"))
+                        .timeout(Duration.ofSeconds(20)).GET().build();
+                HttpResponse<String> tokenResponse = client.send(
+                        tokenRequest, HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, tokenResponse.statusCode(), tokenResponse.body());
+                Map<String, Object> token = JsonParserFactory.getJsonParser()
+                        .parseMap(tokenResponse.body());
+                builder.header((String) token.get("headerName"), (String) token.get("token"));
+            }
+            if (body == null) {
+                builder.method(method, HttpRequest.BodyPublishers.noBody());
+            } else {
+                builder.method(method, HttpRequest.BodyPublishers.ofByteArray(body));
+            }
+            HttpResponse<String> response = client.send(
+                    builder.build(), HttpResponse.BodyHandlers.ofString());
+            if ("/api/auth/signup".equals(path) && response.statusCode() == 201) {
+                // CSRF용 세션이 있어도 회원가입 자체가 로그인 상태를 만들면 안 된다.
+                HttpRequest protectedRequest = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/api/auth/me"))
+                        .timeout(Duration.ofSeconds(20)).GET().build();
+                assertEquals(401, client.send(protectedRequest,
+                        HttpResponse.BodyHandlers.ofString()).statusCode());
+            }
+            return response;
         }
     }
 
@@ -99,7 +142,7 @@ class SignupIntegrationTests {
     }
 
     @Test
-    void signupNormalizesInputsHashesPasswordAndCannotStartSession() throws Exception {
+    void signupNormalizesInputsHashesPasswordAndDoesNotAuthenticate() throws Exception {
         var request = validRequest();
         request.put("name", "  가입 테스트  ");
         request.put("email", "  " + email.toUpperCase(java.util.Locale.ROOT) + "  ");
@@ -274,20 +317,14 @@ class SignupIntegrationTests {
         bytes.write(prefix);
         bytes.write(new byte[]{(byte) 0xc3, 0x28});
         bytes.write(suffix);
-        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/signup"))
-                .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(20))
-                .POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build();
-        try (var client = HttpClient.newHttpClient()) {
-            assertError(client.send(request, HttpResponse.BodyHandlers.ofString()), 400, "INVALID_REQUEST");
-        }
+        assertError(sendBytes("POST", "/api/auth/signup", bytes.toByteArray(),
+                "application/json"), 400, "INVALID_REQUEST");
     }
 
     @Test
-    void unsupportedMethodKeeps405AndAllowHeader() throws Exception {
+    void anonymousUnsupportedMethodCannotBypassPostOnlyPublicRule() throws Exception {
         var response = send("PUT", "/api/auth/signup", "{}", "application/json");
-        assertError(response, 405, "METHOD_NOT_ALLOWED");
-        assertTrue(response.headers().firstValue("Allow").orElseThrow().contains("POST"));
+        assertEquals(401, response.statusCode());
     }
 
     @Test

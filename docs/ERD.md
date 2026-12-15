@@ -2,7 +2,7 @@
 
 ## 회원·부서 ERD — 새 백엔드 구현 목표
 
-2026-12-09. [요구사항](AUTH_REQUIREMENTS.md), [회원가입 API](api/AUTH_API.md)에 맞춰 V2 마이그레이션과 JPA 매핑을 구현했다. **실제 환경의 DB는 해당 서버가 새 버전으로 시작될 때 V2를 적용한다.** 로그인·권한 관리 API는 아직 구현하지 않았다.
+2026-12-15. [요구사항](AUTH_REQUIREMENTS.md), [인증 API](api/AUTH_API.md)에 맞춰 V2 회원·부서 매핑과 V3 역할 이름 변환을 구현했다. 서버 시작 시 미적용 마이그레이션을 순서대로 적용한다. 로그인은 구현했고, 내 정보·로그아웃·권한 관리 API는 후속 범위다.
 
 ```mermaid
 erDiagram
@@ -18,7 +18,7 @@ erDiagram
         varchar name "100자, 필수"
         varchar email UK "254자, 소문자, 필수"
         varchar password_hash "255자, 필수"
-        varchar role "SUPER_ADMIN, ADMIN, EMPLOYEE"
+        varchar role "ADMIN, MANAGER, EMPLOYEE"
         varchar status "PENDING, ACTIVE"
         timestamptz created_at "필수"
     }
@@ -26,12 +26,12 @@ erDiagram
 
 - 실제 테이블명은 `backend.users`, `backend.departments`다. ID는 자동 생성한다.
 - 한 회원은 최대 한 부서에 소속되고, 한 부서는 여러 회원을 가진다. 최고관리자를 위해 부서 관계 자체는 선택 사항이다.
-- 일반 회원·부서관리자의 부서는 필수다. `role = SUPER_ADMIN OR department_id IS NOT NULL` 조건을 DB 제약으로도 보장한다.
+- 일반 회원·부서관리자의 부서는 필수다. `role = ADMIN OR department_id IS NOT NULL` 조건을 DB 제약으로도 보장한다.
 - 부서명은 앞뒤 공백 제거 후 1~100자이며 중복되지 않는다. 소속 회원이 있는 부서는 삭제하지 않는다.
-- 역할은 별도 세 테이블이 아닌 `users.role`로 구분한다. `ADMIN`은 자신의 소속 부서를 관리한다.
+- 역할은 별도 세 테이블이 아닌 `users.role`로 구분한다. `MANAGER`는 자신의 소속 부서를 관리하고 `ADMIN`은 최고관리자다. 실제 관리 API는 후속 구현한다.
 - 별도 `departments.manager_id`는 처음에 만들지 않는다. 부서장 한 명 지정 기능이 필요해지면 추가한다.
 - `password_hash`는 원문 비밀번호가 아니다. 역할·상태 기본값은 `EMPLOYEE / PENDING`이다.
-- 최고관리자는 서버 측 별도 초기 생성 절차로 `SUPER_ADMIN / ACTIVE`를 부여한다. 일반 가입 요청으로 만들지 않는다.
+- 최고관리자는 서버 측 별도 초기 생성 절차로 `ADMIN / ACTIVE`를 부여할 예정이다. 일반 가입 요청으로 만들지 않는다.
 
 ### V1에서 V2로 변경하는 내용
 
@@ -45,6 +45,8 @@ erDiagram
 `미배정`은 기존 행을 보존하기 위한 자리이며 전사 공개 범위나 최고관리자 권한을 뜻하지 않는다. 기존 회원이 없더라도 마이그레이션은 같은 순서로 적용할 수 있어야 한다.
 
 ## 이전 문서 업로드 ERD 기록
+
+V3는 V2의 `SUPER_ADMIN → ADMIN`, `ADMIN → MANAGER`를 한 SQL 변경에서 변환한다. 승인 상태·비밀번호·부서 배정은 유지하며 V1/V2 원본은 변경하지 않는다.
 
 아래는 삭제한 이전 backend의 설계·구현 기록이다. 새 백엔드에 테이블이나 API가 존재한다는 뜻이 아니다.
 

@@ -1,4 +1,4 @@
-package com.needle.backend.domain.user;
+package com.needle.backend.domain.user.dto;
 
 
 import jakarta.validation.constraints.Email;

@@ -102,6 +102,22 @@ export async function request(
   path,
   { method = 'GET', body, headers = {}, skipSessionExpiry = false, useServerErrorMessage = false, ...rest } = {}
 ) {
+  method = method.toUpperCase()
+  const requestHeaders = { ...headers }
+  // 매번 현재 세션의 토큰을 조회해 로그인·다른 탭에서 바뀐 토큰을 재사용하지 않는다.
+  // POST는 자동 재시도하지 않는다. 파일 업로드도 같은 검사를 거친다.
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrf = await request('/auth/csrf', {
+      skipSessionExpiry: true,
+      signal: rest.signal,
+    })
+    if (!csrf || typeof csrf.headerName !== 'string' || !csrf.headerName
+      || typeof csrf.token !== 'string' || !csrf.token) {
+      throw new ApiError('요청 확인 정보를 받지 못했습니다. 다시 시도해주세요.', { status: 502 })
+    }
+    requestHeaders[csrf.headerName] = csrf.token
+  }
+
   // 파일 업로드(FormData)는 브라우저가 형식을 정하므로 그대로 보냄
   const isFormData = body instanceof FormData
   const isJson = body !== undefined && !isFormData
@@ -113,10 +129,11 @@ export async function request(
       headers: {
         // body가 있을 때만 JSON 형식이라고 알려줍니다.
         ...(isJson && { 'Content-Type': 'application/json' }),
-        ...headers,
+        ...requestHeaders,
       },
       // JS 객체는 그대로 보낼 수 없어서 JSON 문자열로 바꿔서 보냅니다.
       body: isJson ? JSON.stringify(body) : body,
+      credentials: 'include',
       ...rest,
     })
   } catch (err) {
