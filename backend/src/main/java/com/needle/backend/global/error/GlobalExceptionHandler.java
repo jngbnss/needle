@@ -1,5 +1,6 @@
 package com.needle.backend.global.error;
 
+import com.needle.backend.domain.user.AccountPendingException;
 import com.needle.backend.domain.user.DuplicateEmailException;
 import com.needle.backend.domain.user.InvalidDepartmentException;
 import org.springframework.http.HttpStatus;
@@ -124,5 +125,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(status)
                 .header("X-Request-ID", requestId)
                 .body(response);
+    }
+
+    @ExceptionHandler(AccountPendingException.class)
+    public ResponseEntity<ErrorResponse> handleAccountPending(
+            AccountPendingException exception
+    ) {
+        return createResponse(
+                HttpStatus.FORBIDDEN,
+                "ACCOUNT_PENDING",
+                exception.getMessage()
+        );
     }
 }

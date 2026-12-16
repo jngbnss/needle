@@ -34,7 +34,7 @@ class MigrationUpgradeTests {
                             """);
                 }
                 var flyway = Flyway.configure().dataSource(testUrl, user, password)
-                        .defaultSchema("backend").schemas("backend").load();
+                        .defaultSchema("backend").schemas("backend").target("2").load();
                 assertEquals(1, flyway.migrate().migrationsExecuted);
                 assertEquals(0, flyway.migrate().migrationsExecuted);
 

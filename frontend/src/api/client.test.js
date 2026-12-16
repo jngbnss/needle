@@ -6,6 +6,7 @@ const SERVER_MESSAGE = '서버에 문제가 발생했습니다. 잠시 후 다�
 
 // 실제 서버 대신 fetch를 가짜로 바꿔서 원하는 응답을 돌려줌
 const fetchMock = vi.fn()
+const csrfFetchMock = vi.fn()
 
 function respond(status, body = '', contentType = 'text/plain') {
     fetchMock.mockResolvedValue(
@@ -30,7 +31,15 @@ async function catchError(promise) {
 describe('request', () => {
     beforeEach(() => {
         fetchMock.mockReset()
-        vi.stubGlobal('fetch', fetchMock)
+        csrfFetchMock.mockReset()
+        csrfFetchMock.mockImplementation(() => Promise.resolve(new Response(
+            JSON.stringify({ headerName: 'X-CSRF-TOKEN', token: 'test-csrf-token' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )))
+        vi.stubGlobal('fetch', (url, options) => {
+            if (url === '/api/auth/csrf') return csrfFetchMock(url, options)
+            return fetchMock(url, options)
+        })
     })
 
     afterEach(() => {
@@ -39,6 +48,51 @@ describe('request', () => {
     })
 
     describe('성공 응답', () => {
+        it('POST 전에 CSRF 토큰을 조회하고 쿠키와 함께 전송한다', async () => {
+            respondJson(200, {})
+            await request('/auth/login', { method: 'POST', body: {} })
+            expect(csrfFetchMock).toHaveBeenCalledTimes(1)
+            expect(csrfFetchMock.mock.calls[0][1].credentials).toBe('include')
+            expect(fetchMock.mock.calls[0][1].headers['X-CSRF-TOKEN']).toBe('test-csrf-token')
+            expect(fetchMock.mock.calls[0][1].credentials).toBe('include')
+        })
+
+        it('GET 요청은 CSRF 토큰을 별도로 조회하지 않는다', async () => {
+            respondJson(200, {})
+            await request('/auth/me')
+            expect(csrfFetchMock).not.toHaveBeenCalled()
+        })
+
+        it('CSRF 조회 실패 시 변경 요청을 전송하지 않는다', async () => {
+            csrfFetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+            const error = await catchError(request('/documents', { method: 'POST' }))
+            expect(error.status).toBe(0)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+
+        it('CSRF 응답 형식이 틀리면 변경 요청을 전송하지 않는다', async () => {
+            csrfFetchMock.mockResolvedValue(new Response('{}', {
+                status: 200, headers: { 'Content-Type': 'application/json' },
+            }))
+            const error = await catchError(request('/documents', { method: 'POST' }))
+            expect(error.status).toBe(502)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+
+        it('변경 요청마다 새 토큰을 조회하고 403에 자동 재전송하지 않는다', async () => {
+            respond(403)
+            await catchError(request('/documents', { method: 'POST' }))
+            await catchError(request('/documents', { method: 'POST' }))
+            expect(csrfFetchMock).toHaveBeenCalledTimes(2)
+            expect(fetchMock).toHaveBeenCalledTimes(2)
+        })
+
+        it('CSRF 조회에도 취소 신호를 전달한다', async () => {
+            respondJson(200, {})
+            const controller = new AbortController()
+            await request('/chat', { method: 'POST', signal: controller.signal })
+            expect(csrfFetchMock.mock.calls[0][1].signal).toBe(controller.signal)
+        })
         it('JSON 응답은 객체로 돌려준다', async () => {
             respondJson(200, { name: '강다영' })
 

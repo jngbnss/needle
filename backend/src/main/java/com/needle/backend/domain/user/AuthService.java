@@ -4,6 +4,9 @@ package com.needle.backend.domain.user;
 import com.needle.backend.domain.department.Department;
 import com.needle.backend.domain.department.DepartmentRepository;
 import com.needle.backend.domain.department.SignupDepartmentResponse;
+import com.needle.backend.domain.user.dto.LoginRequest;
+import com.needle.backend.domain.user.dto.SignupRequest;
+import com.needle.backend.domain.user.dto.SignupResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -12,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -74,5 +78,34 @@ public class AuthService {
         }
 
         return responses;
+    }
+
+    public Optional<User> authenticate(LoginRequest request) {
+        String email = request.email()
+                .strip()
+                .toLowerCase(Locale.ROOT);
+
+        Optional<User> result = userRepository.findByEmail(email);
+
+        if (result.isEmpty()) {
+            return Optional.empty();
+        }
+
+        User user = result.get();
+
+        boolean passwordMatches = passwordEncoder.matches(
+                request.password(),
+                user.getPasswordHash()
+        );
+
+        if (!passwordMatches) {
+            return Optional.empty();
+        }
+
+        if (user.getStatus() != AccountStatus.ACTIVE) {
+            throw new AccountPendingException();
+        }
+
+        return result;
     }
 }

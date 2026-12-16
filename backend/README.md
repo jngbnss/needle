@@ -1,7 +1,7 @@
 # Needle 백엔드 — 실행 기반과 회원가입
 
 Java 21 · Spring Boot 4.1.3 · Gradle Wrapper · PostgreSQL 17 · Flyway.
-health API와 회원가입·가입 부서 목록 API를 구현했다. 로그인·로그아웃·내 정보·가입 승인·문서·채팅은 후속 단계다.
+health, 회원가입·가입 부서 목록, 로그인·CSRF API를 구현했다. 로그아웃·내 정보·가입 승인·문서·채팅은 후속 단계다.
 이전 backend 코드를 복사하지 않았다. API 계약과 테스트 범위는 [회원가입 문서](../docs/api/AUTH_API.md), [리뷰 기록](../docs/backend/SIGNUP_REVIEW.md)을 참고한다.
 
 ## 엔티티 학습용 기본 환경
@@ -57,7 +57,7 @@ docker compose up -d db
 Docker로 실행 중인 backend가 8080을 사용한다면 `docker compose stop backend` 후 `bootRun`을 실행한다.
 Linux/macOS에서는 환경변수를 `export`하고 `./gradlew`를 사용한다.
 테스트는 실제 PostgreSQL에 연결한다. 전체 테스트는 **전용 임시 DB**에서 실행한다. 기존 업무 DB를 지정하지 않는다.
-V1→V2 전환 테스트는 `needle_migration_test_<무작위값>` DB를 생성·제거하므로 테스트 계정에는 DB 생성 권한이 필요하다. CI의 임시 PostgreSQL 계정은 이를 충족한다.
+V1→V2 및 V2→V3 전환 테스트는 `needle_migration_test_<무작위값>` DB를 생성·제거하므로 테스트 계정에는 DB 생성 권한이 필요하다. CI의 임시 PostgreSQL 계정은 이를 충족한다.
 테스트는 자체 부서·회원 데이터를 생성하고 정리한다. 부서 목록의 빈 배열 계약도 검사하므로 초기 데이터가 있는 공용 개발 DB는 적합하지 않다.
 
 | 환경변수 | 기본값 / 설명 |
@@ -77,7 +77,10 @@ V1→V2 전환 테스트는 `needle_migration_test_<무작위값>` DB를 생성�
 
 Flyway가 V1에서 `backend.users`, V2에서 부서·회원 관계·승인 상태를 만든다. 기존 V1 파일은 수정하지 않는다. 기존 회원은 `EMPLOYEE / PENDING / 미배정`으로 전환되어 자동 승인·권한 승격되지 않는다.
 개발 DB 계정은 전용 DB의 소유자다. 외부 운영 전에는 마이그레이션 계정과 앱 실행 계정의 권한을 분리한다.
-현재는 세션 인증을 구현하지 않았다. 회원가입은 승인 대기 상태를 저장할 뿐 로그인 세션을 만들지 않는다. 후속 PR에서 세션·CSRF·내 정보·가입 승인을 추가한다.
+로그인 성공 시 세션 ID를 교체하고 Spring Security 인증을 저장한다. 30분 무활동 시 만료된다. 회원가입은 승인 대기 상태를 저장할 뿐 로그인하지 않는다. CSRF 토큰 저장을 위한 비인증 세션은 생성될 수 있다.
+프론트의 공통 요청 함수는 변경 요청 전에 CSRF 토큰을 조회해 첨부한다. 로그인 성공 후 토큰을 재조회한다. 요청을 자동 재시도하지 않는다.
+V3에서 역할을 EMPLOYEE / MANAGER / ADMIN으로 통일한다. 기존 SUPER_ADMIN → ADMIN, 기존 ADMIN → MANAGER이며 계정 승인 상태는 바꾸지 않는다.
+내 정보·로그아웃·가입 승인과 전체 브라우저 인증 흐름은 후속 범위다. 현재 로그인 PR을 운영 인증 전체 완료로 보지 않는다. HTTPS 배포에서는 SESSION_COOKIE_SECURE=true가 필요하다.
 
 프론트의 기존 `/api` → `localhost:8080` 중계는 그대로 사용할 수 있다.
 PR CI는 PostgreSQL 서비스로 테스트와 JAR 빌드를 수행한다.

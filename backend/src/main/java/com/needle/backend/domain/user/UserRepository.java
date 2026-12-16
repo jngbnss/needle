@@ -5,6 +5,7 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class UserRepository {
@@ -37,5 +38,15 @@ public class UserRepository {
                 .getSingleResult();
 
         return count > 0;
+    }
+
+    public Optional<User> findByEmail(String email) {
+        return em.createQuery(
+                        "select u from User u where u.email = :email",
+                        User.class
+                )
+                .setParameter("email", email)
+                .getResultStream()
+                .findFirst();
     }
 }
