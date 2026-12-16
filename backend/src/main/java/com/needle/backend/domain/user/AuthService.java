@@ -80,6 +80,23 @@ public class AuthService {
         return responses;
     }
 
+    // 추가: 회원 번호로 조회하고 현재 승인 상태인지 확인한다.
+    public Optional<User> findActiveUserById(Long id) {
+        Optional<User> result = userRepository.findById(id);
+
+        if (result.isEmpty()) {
+            return Optional.empty();
+        }
+
+        User user = result.get();
+
+        if (user.getStatus() != AccountStatus.ACTIVE) {
+            return Optional.empty();
+        }
+
+        return result;
+    }
+
     public Optional<User> authenticate(LoginRequest request) {
         String email = request.email()
                 .strip()

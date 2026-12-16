@@ -40,6 +40,11 @@ public class UserRepository {
         return count > 0;
     }
 
+    // 회원 번호로 최신 회원 정보를 조회한다. 삭제된 회원이면 빈 결과를 반환한다.
+    public Optional<User> findById(Long id) {
+        return Optional.ofNullable(em.find(User.class, id));
+    }
+
     public Optional<User> findByEmail(String email) {
         return em.createQuery(
                         "select u from User u where u.email = :email",
