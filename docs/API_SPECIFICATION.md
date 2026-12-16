@@ -1,5 +1,13 @@
 # API 명세
 
+## 새 백엔드의 회원·부서 설계
+
+- [회원·부서·권한 요구사항](AUTH_REQUIREMENTS.md)
+- [회원가입·가입 부서 목록 API](api/AUTH_API.md): 백엔드 구현, 테스트·리뷰 기록은 [여기](backend/SIGNUP_REVIEW.md).
+- [ERD](ERD.md), [클래스 작성 순서·예외처리 설명](backend/SIGNUP_GUIDE.md)
+
+새 백엔드에는 `GET /api/health`, `POST /api/auth/signup`, `GET /api/auth/signup-departments`를 구현했다. 로그인·로그아웃·내 정보·가입 승인은 후속이다. 아래 문서 업로드의 “구현 코드 기준” 표기는 이전 backend 코드에 대한 기록이며, 새 저장소에서 구현됐다는 의미가 아니다.
+
 ## 채팅 API v1 계약
 
 - [웹·백엔드·AI 채팅 계약 v1](CHAT_API_CONTRACT.md): 개발 API와 샘플 전용 내부 API를 구현했습니다. Spring·실문서 권한 검색은 후속 작업입니다.

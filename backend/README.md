@@ -1,8 +1,18 @@
-# Needle 백엔드 — 1단계
+# Needle 백엔드 — 실행 기반과 회원가입
 
 Java 21 · Spring Boot 4.1.3 · Gradle Wrapper · PostgreSQL 17 · Flyway.
-이번 단계는 서버 실행, 사용자 테이블 생성, DB 연결을 확인하는 health API까지다.
-인증·문서·채팅 API는 다음 단계에서 구현한다. 이전 backend 코드를 복사하지 않았다.
+health API와 회원가입·가입 부서 목록 API를 구현했다. 로그인·로그아웃·내 정보·가입 승인·문서·채팅은 후속 단계다.
+이전 backend 코드를 복사하지 않았다. API 계약과 테스트 범위는 [회원가입 문서](../docs/api/AUTH_API.md), [리뷰 기록](../docs/backend/SIGNUP_REVIEW.md)을 참고한다.
+
+## 엔티티 학습용 기본 환경
+
+- `spring-boot-hibernate`로 순수 JPA의 `EntityManager`를 사용한다. Spring Data JPA는 추가하지 않았다.
+- Lombok은 main/test의 `compileOnly`와 `annotationProcessor`에 설정했다.
+- 입력 검증을 위한 Bean Validation 의존성도 준비했다.
+- Hibernate의 `ddl-auto`는 `validate`다. 테이블 변경은 Flyway SQL로만 한다.
+- `open-in-view`는 껐다. DB 작업은 서비스의 트랜잭션 안에서 진행한다.
+- IntelliJ에서 `backend/build.gradle`을 Gradle 프로젝트로 연결하고 Gradle JVM은 Java 21, 배포본은 Wrapper를 사용한다. Lombok 플러그인과 annotation processing이 활성화되어 있어야 한다.
+- 작성 중인 엔티티에 ID가 없거나 대응 테이블이 아직 없으면 컴파일 성공과 별개로 서버 시작은 실패할 수 있다. 엔티티·마이그레이션을 완성한 뒤 DB 통합 테스트를 실행한다. 이를 피하려고 스키마 자동 생성을 켜지 않는다.
 
 ## Docker로 실행
 
@@ -46,8 +56,9 @@ docker compose up -d db
 
 Docker로 실행 중인 backend가 8080을 사용한다면 `docker compose stop backend` 후 `bootRun`을 실행한다.
 Linux/macOS에서는 환경변수를 `export`하고 `./gradlew`를 사용한다.
-테스트는 실제 PostgreSQL에 연결하며 health HTTP 응답, 마이그레이션 재실행 시 데이터 유지, 이메일 중복·역할 제약을 확인한다.
-테스트는 `example.test`의 임의 이메일만 만들고 정리한다. 개발용 DB에서 실행한다.
+테스트는 실제 PostgreSQL에 연결한다. 전체 테스트는 **전용 임시 DB**에서 실행한다. 기존 업무 DB를 지정하지 않는다.
+V1→V2 전환 테스트는 `needle_migration_test_<무작위값>` DB를 생성·제거하므로 테스트 계정에는 DB 생성 권한이 필요하다. CI의 임시 PostgreSQL 계정은 이를 충족한다.
+테스트는 자체 부서·회원 데이터를 생성하고 정리한다. 부서 목록의 빈 배열 계약도 검사하므로 초기 데이터가 있는 공용 개발 DB는 적합하지 않다.
 
 | 환경변수 | 기본값 / 설명 |
 |---|---|
@@ -64,9 +75,9 @@ Linux/macOS에서는 환경변수를 `export`하고 `./gradlew`를 사용한다.
 두 명이 새 서버를 처음 실행할 때 예전 백엔드 스키마나 Flyway 이력과 충돌하지 않도록 분리했다.
 나중에 Spring이 기존 AI HTTP API를 호출한다. 백엔드와 AI DB 사이의 직접 JOIN은 하지 않는다.
 
-Flyway가 `backend` 스키마와 `backend.users`를 만든다. `V1__create_users.sql`은 첫 적용 후 수정하지 않고 후속 V2 파일을 추가한다.
+Flyway가 V1에서 `backend.users`, V2에서 부서·회원 관계·승인 상태를 만든다. 기존 V1 파일은 수정하지 않는다. 기존 회원은 `EMPLOYEE / PENDING / 미배정`으로 전환되어 자동 승인·권한 승격되지 않는다.
 개발 DB 계정은 전용 DB의 소유자다. 외부 운영 전에는 마이그레이션 계정과 앱 실행 계정의 권한을 분리한다.
-현재는 인증을 구현하지 않았고 health만 노출한다. 2단계에서 세션·비밀번호 해시·CSRF와 사용자 API를 추가한다.
+현재는 세션 인증을 구현하지 않았다. 회원가입은 승인 대기 상태를 저장할 뿐 로그인 세션을 만들지 않는다. 후속 PR에서 세션·CSRF·내 정보·가입 승인을 추가한다.
 
 프론트의 기존 `/api` → `localhost:8080` 중계는 그대로 사용할 수 있다.
 PR CI는 PostgreSQL 서비스로 테스트와 JAR 빌드를 수행한다.

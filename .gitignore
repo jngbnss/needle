@@ -231,3 +231,7 @@ thumb
 sketch
 
 # End of https://www.toptal.com/developers/gitignore/api/java,python,git,react
+
+# IntelliJ local workspace settings
+.idea/
+*.iml
