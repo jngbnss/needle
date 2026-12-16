@@ -73,7 +73,7 @@ class AuthMeControllerTests {
 
     @Test
     void noSessionIs401WithoutCallingService() throws Exception {
-        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized());
         verifyNoInteractions(authService);
     }
 
