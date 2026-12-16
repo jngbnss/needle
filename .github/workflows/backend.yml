@@ -1,0 +1,49 @@
+name: Backend
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: needle_backend
+          POSTGRES_USER: needle_backend
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U needle_backend -d needle_backend"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      BACKEND_DB_URL: jdbc:postgresql://localhost:5432/needle_backend
+      BACKEND_DB_USER: needle_backend
+      BACKEND_DB_PASSWORD: ci-only-password
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test database migrations and HTTP health, then build
+        run: ./gradlew --no-daemon check bootJar
