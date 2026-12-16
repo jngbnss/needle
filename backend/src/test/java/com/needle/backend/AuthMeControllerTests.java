@@ -73,7 +73,7 @@ class AuthMeControllerTests {
 
     @Test
     void noSessionIs401WithoutCallingService() throws Exception {
-        mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         verifyNoInteractions(authService);
     }
 
@@ -106,7 +106,8 @@ class AuthMeControllerTests {
 
         assertTrue(session.isInvalid());
         when(authService.findActiveUserById(7L)).thenReturn(Optional.of(user));
-        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isUnauthorized());
         verify(authService, times(1)).findActiveUserById(7L);
     }
 
