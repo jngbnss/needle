@@ -38,8 +38,11 @@ export function AuthProvider({ children }) {
             await logoutApi()
         } catch (err) {
             console.error('로그아웃 요청 실패:', err)
+            return false
         }
+        setSessionExpired(false)
         setUser(null)
+        return true
     }
 
     return (

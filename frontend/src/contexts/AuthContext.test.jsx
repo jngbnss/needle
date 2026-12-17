@@ -100,7 +100,7 @@ describe('AuthContext', () => {
     })
 
     describe('로그아웃', () => {
-        it('로그아웃 요청이 실패해도 화면에서는 로그아웃 처리한다', async () => {
+        it('로그아웃 요청이 실패하면 로그인 상태를 유지한다', async () => {
             getMe.mockResolvedValue({ name: '강다영', role: 'EMPLOYEE' })
             logoutApi.mockRejectedValue(new Error('서버에 연결할 수 없습니다.'))
             vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -110,6 +110,15 @@ describe('AuthContext', () => {
 
             await user.click(screen.getByRole('button', { name: '로그아웃' }))
 
+            expect(screen.getByText('사용자: 강다영')).toBeInTheDocument()
+        })
+        it('서버 로그아웃이 성공하면 사용자 정보를 지운다', async () => {
+            getMe.mockResolvedValue({ name: '강다영', role: 'EMPLOYEE' })
+            logoutApi.mockResolvedValue(null)
+            const user = userEvent.setup()
+            renderAuth()
+            await screen.findByText('사용자: 강다영')
+            await user.click(screen.getByRole('button', { name: '로그아웃' }))
             expect(await screen.findByText('비로그인')).toBeInTheDocument()
         })
     })
