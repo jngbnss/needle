@@ -187,7 +187,7 @@ class SignupIntegrationTests {
                 Arguments.of("password", ""), Arguments.of("password", "1234567"),
                 Arguments.of("password", " ".repeat(8)), Arguments.of("password", "x".repeat(65)),
                 Arguments.of("password", "😀".repeat(65)), Arguments.of("password", "abc\u0000defgh"),
-                Arguments.of("password", 12345678), Arguments.of("departmentId", null),
+                Arguments.of("password", 12345678),
                 Arguments.of("departmentId", 0), Arguments.of("departmentId", -1),
                 Arguments.of("departmentId", "1"), Arguments.of("departmentId", 1.5),
                 Arguments.of("departmentId", true));
@@ -204,7 +204,7 @@ class SignupIntegrationTests {
     }
 
     static List<String> requiredFields() {
-        return List.of("name", "email", "password", "departmentId");
+        return List.of("name", "email", "password");
     }
 
     @ParameterizedTest

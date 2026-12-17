@@ -25,9 +25,20 @@ class SignupErrorHandlingTests {
     }
 
     @Test
-    void differentUniqueConstraintIsNotMisreportedAsEmailDuplicate() {
+    void knownDepartmentDuplicateBecomes409WithoutLeakingDetails() {
         var constraint = new ConstraintViolationException("sensitive-sql",
                 new SQLException("sensitive-db-message", "23505"), "departments_name_unique");
+        var response = handler.handleDatabaseConstraint(new DataIntegrityViolationException("secret", constraint));
+        assertEquals(409, response.getStatusCode().value());
+        assertEquals("DEPARTMENT_ALREADY_EXISTS", response.getBody().error().code());
+        assertFalse(response.getBody().toString().contains("sensitive"));
+        assertFalse(response.getBody().toString().contains("secret"));
+    }
+
+    @Test
+    void unknownUniqueConstraintStillUsesSafe500() {
+        var constraint = new ConstraintViolationException("sensitive-sql",
+                new SQLException("sensitive-db-message", "23505"), "unknown_unique_constraint");
         var response = handler.handleDatabaseConstraint(new DataIntegrityViolationException("secret", constraint));
         assertEquals(500, response.getStatusCode().value());
         assertEquals("INTERNAL_ERROR", response.getBody().error().code());

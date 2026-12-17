@@ -27,6 +27,6 @@ export function getSignupDepartments() {
     return request('/auth/signup-departments', AUTH_OPTIONS)
 }
 
-export function signup(name, email, password, departmentId) {
-    return request('/auth/signup', { method: 'POST', body: { name, email, password, departmentId }, ...AUTH_OPTIONS })
+export function signup(name, email, password) {
+    return request('/auth/signup', { method: 'POST', body: { name, email, password }, ...AUTH_OPTIONS })
 }

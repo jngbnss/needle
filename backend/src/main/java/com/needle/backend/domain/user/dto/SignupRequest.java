@@ -3,7 +3,6 @@ package com.needle.backend.domain.user.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Pattern;
 import org.hibernate.validator.constraints.CodePointLength;
@@ -29,7 +28,6 @@ public record SignupRequest(
         @Pattern(regexp = "[^\\x00\\p{Cs}]*", message = "비밀번호에 사용할 수 없는 문자가 있습니다.")
         String password,
 
-        @NotNull(message = "부서를 선택해주세요.")
         @Positive(message = "부서 ID는 양수여야 합니다.")
         Long departmentId
 

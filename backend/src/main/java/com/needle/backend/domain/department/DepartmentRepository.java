@@ -11,6 +11,11 @@ import java.util.Optional;
 public class DepartmentRepository {
     @PersistenceContext
     private EntityManager em;
+
+    public Optional<Department> findByName(String name) {
+        return em.createQuery("select d from Department d where d.name = :name", Department.class)
+                .setParameter("name", name).getResultStream().findFirst();
+    }
     //이게 왜 필요한거지?
 
     public void save(Department department){

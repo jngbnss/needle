@@ -10,6 +10,7 @@ const MENUS = [
     { to: '/documents', label: '문서함', end: true },
     { to: '/chat', label: 'AI 질문' },
     { to: '/documents/new', label: '문서 등록', manageOnly: true },
+    { to: '/admin/approvals', label: '가입 승인', adminOnly: true },
 ]
 
 // 로그인 후 모든 페이지에 공통으로 보이는 틀(헤더 + 본문)
@@ -20,7 +21,8 @@ function Layout() {
     const [logoutError, setLogoutError] = useState('')
 
     // 역할에 맞는 메뉴만 남김
-    const visibleMenus = MENUS.filter((menu) => !menu.manageOnly || canManage(user))
+    const visibleMenus = MENUS.filter((menu) =>
+        (!menu.manageOnly || canManage(user)) && (!menu.adminOnly || user.role === 'ADMIN'))
 
     const handleLogout = async () => {
         if (isLoggingOut) return

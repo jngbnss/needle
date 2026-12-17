@@ -54,11 +54,13 @@ describe('공통 레이아웃', () => {
         it.each([
             ['MANAGER', '매니저'],
             ['ADMIN', '관리자'],
-        ])('%s에게는 문서 등록 메뉴까지 보인다', (role) => {
+        ])('%s에게는 역할에 맞는 관리 메뉴가 보인다', (role) => {
             loginAs(role)
             renderLayout()
 
-            expect(menuNames()).toEqual(['홈', '문서함', 'AI 질문', '문서 등록'])
+            const expected = ['홈', '문서함', 'AI 질문', '문서 등록']
+            if (role === 'ADMIN') expected.push('가입 승인')
+            expect(menuNames()).toEqual(expected)
         })
 
         it('역할을 모르는 사용자는 관리 메뉴를 보지 못한다', () => {

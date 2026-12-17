@@ -1,3 +1,7 @@
+app:
+  bootstrap-admin:
+    enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}
+
 spring:
   application:
     name: needle-backend

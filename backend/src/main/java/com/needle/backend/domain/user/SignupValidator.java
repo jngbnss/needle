@@ -20,6 +20,12 @@ public class SignupValidator {
             throw new DuplicateEmailException();
         }
 
+        // 부서를 모르면 기존 미배정 부서에 승인 대기로 등록한다.
+        if (departmentId == null) {
+            return departmentRepository.findByName(UNASSIGNED_DEPARTMENT)
+                    .orElseThrow(InvalidDepartmentException::new);
+        }
+
         Department department = departmentRepository.findById(departmentId)
                 .orElseThrow(InvalidDepartmentException::new);
 

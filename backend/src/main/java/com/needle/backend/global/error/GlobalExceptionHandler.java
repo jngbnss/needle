@@ -88,6 +88,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         while (cause != null) {
             if (cause instanceof ConstraintViolationException constraint
                     && "23505".equals(constraint.getSQLState())
+                    && "departments_name_unique".equals(constraint.getConstraintName())) {
+                return createResponse(HttpStatus.CONFLICT, "DEPARTMENT_ALREADY_EXISTS",
+                        "이미 등록된 부서입니다. 목록을 새로고침해주세요.");
+            }
+            if (cause instanceof ConstraintViolationException constraint
+                    && "23505".equals(constraint.getSQLState())
                     && "users_email_unique".equals(constraint.getConstraintName())) {
                 return createResponse(HttpStatus.CONFLICT, "EMAIL_ALREADY_EXISTS",
                         "이미 가입된 이메일입니다.");

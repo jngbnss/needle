@@ -1,7 +1,9 @@
 # Needle 백엔드 — 실행 기반과 회원가입
 
 Java 21 · Spring Boot 4.1.3 · Gradle Wrapper · PostgreSQL 17 · Flyway.
-health, 회원가입·가입 부서 목록, 로그인·CSRF API를 구현했다. 로그아웃·내 정보·가입 승인·문서·채팅은 후속 단계다.
+health, 회원가입·로그인·CSRF·내 정보·로그아웃 및 관리자 가입 승인·부서 등록 API를 구현했다. 문서·채팅은 후속 단계다.
+회원가입은 부서 없이 신청할 수 있다. 미배정·승인 대기로 저장하며, 관리자가 실제 부서를 지정해 승인하면 로그인할 수 있다.
+최초 관리자 생성과 승인 화면 안내는 [인증 연결 기록](../docs/backend/ADMIN_APPROVAL_AUTH_FLOW.md)을 참고한다.
 이전 backend 코드를 복사하지 않았다. API 계약과 테스트 범위는 [회원가입 문서](../docs/api/AUTH_API.md), [리뷰 기록](../docs/backend/SIGNUP_REVIEW.md)을 참고한다.
 
 ## 엔티티 학습용 기본 환경
