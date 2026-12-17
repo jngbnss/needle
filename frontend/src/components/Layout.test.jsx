@@ -126,6 +126,20 @@ describe('공통 레이아웃', () => {
     })
 
     describe('로그아웃', () => {
+        it('실패하면 현재 화면에서 안내하고 다시 시도할 수 있다', async () => {
+            logout.mockResolvedValue(false)
+            loginAs('EMPLOYEE')
+            const user = userEvent.setup()
+            renderLayout()
+            await user.click(screen.getByRole('button', { name: '로그아웃' }))
+            expect(await screen.findByRole('alert')).toHaveTextContent('로그아웃하지 못했습니다.')
+            expect(screen.getByRole('button', { name: '로그아웃' })).toBeEnabled()
+            expect(screen.queryByText('로그인 페이지')).not.toBeInTheDocument()
+
+            logout.mockResolvedValue(true)
+            await user.click(screen.getByRole('button', { name: '로그아웃' }))
+            expect(await screen.findByText('로그인 페이지')).toBeInTheDocument()
+        })
         it('로그아웃하면 로그인 화면으로 이동한다', async () => {
             loginAs('EMPLOYEE')
             const user = userEvent.setup()

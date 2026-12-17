@@ -17,6 +17,7 @@ function Layout() {
     const { user, logout } = useAuth()
     const navigate = useNavigate()
     const [isLoggingOut, setIsLoggingOut] = useState(false)
+    const [logoutError, setLogoutError] = useState('')
 
     // 역할에 맞는 메뉴만 남김
     const visibleMenus = MENUS.filter((menu) => !menu.manageOnly || canManage(user))
@@ -24,7 +25,13 @@ function Layout() {
     const handleLogout = async () => {
         if (isLoggingOut) return
         setIsLoggingOut(true)
-        await logout()
+        setLogoutError('')
+        const succeeded = await logout()
+        if (succeeded === false) {
+            setLogoutError('로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해주세요.')
+            setIsLoggingOut(false)
+            return
+        }
         navigate('/login', { replace: true })
     }
 
@@ -58,6 +65,7 @@ function Layout() {
             </header>
 
             <main className="layout-main">
+                {logoutError && <p role="alert">{logoutError}</p>}
                 <Outlet />
             </main>
         </div>
