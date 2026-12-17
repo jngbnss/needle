@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Home from './pages/Home.jsx'
+import Approvals from './pages/Approvals.jsx'
 import Signup from './pages/Signup.jsx'
 import Login from './pages/Login.jsx'
 import Documents from './pages/Documents.jsx'
@@ -27,6 +28,9 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/documents" element={<Documents />} />
         <Route path="/chat" element={<Chat />} />
+        <Route path="/admin/approvals" element={
+          <ProtectedRoute allowedRoles={['ADMIN']}><Approvals /></ProtectedRoute>
+        } />
         {/* 매니저, 관리자만 들어올 수 있음(직원은 권한없음 화면) */}
         <Route 
           path="/documents/new"

@@ -27,11 +27,11 @@ describe('인증 요청 연결', () => {
         expect(request).toHaveBeenCalledTimes(2)
     })
 
-    it('회원가입에 선택한 부서 번호를 포함한다', async () => {
+    it('부서 없이 가입 신청한다', async () => {
         request.mockResolvedValueOnce({ status: 'PENDING' })
-        await signup('회원', 'user@example.test', 'password1', 11)
+        await signup('회원', 'user@example.test', 'password1')
         expect(request).toHaveBeenCalledWith('/auth/signup', expect.objectContaining({
-            body: { name: '회원', email: 'user@example.test', password: 'password1', departmentId: 11 },
+            body: { name: '회원', email: 'user@example.test', password: 'password1' },
         }))
     })
 })

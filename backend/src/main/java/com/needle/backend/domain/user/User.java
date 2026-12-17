@@ -46,4 +46,20 @@ public class User {
     @Column(nullable = false, length = 20)
     private AccountStatus status;
 
+    public void approve() {
+        this.status = AccountStatus.ACTIVE;
+    }
+
+    public void approve(Department department) {
+        this.department = department;
+        this.status = AccountStatus.ACTIVE;
+    }
+
+    public static User initialAdmin(String name, String email, String passwordHash) {
+        User user = new User(name, email, passwordHash, null);
+        user.role = Role.ADMIN;
+        user.approve();
+        return user;
+    }
+
 }

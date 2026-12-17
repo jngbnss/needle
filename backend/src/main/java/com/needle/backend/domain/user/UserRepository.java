@@ -13,6 +13,21 @@ public class UserRepository {
     @PersistenceContext
     private EntityManager em;
 
+    public List<User> findPending() {
+        return em.createQuery("select u from User u where u.status = :status order by u.id", User.class)
+                .setParameter("status", AccountStatus.PENDING).getResultList();
+    }
+
+    public boolean existsAdmin() {
+        return em.createQuery("select count(u) from User u where u.role = :role", Long.class)
+                .setParameter("role", Role.ADMIN).getSingleResult() > 0;
+    }
+
+    // 같은 DB를 쓰는 서버가 동시에 시작해도 최초 관리자 생성은 한 번씩 처리한다.
+    public void lockAdminBootstrap() {
+        em.createNativeQuery("select 1 from pg_advisory_xact_lock(74219301)").getSingleResult();
+    }
+
     public void save(User user) {
         em.persist(user);
     }

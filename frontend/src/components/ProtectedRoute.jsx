@@ -14,7 +14,8 @@ function ProtectedRoute({ children,  allowedRoles }) {
     }
 
     if (allowedRoles && !allowedRoles.includes(user.role)) {
-        return <Forbidden />
+        return <Forbidden message={allowedRoles.length === 1 && allowedRoles[0] === 'ADMIN'
+            ? '이 페이지는 관리자만 사용할 수 있습니다.' : undefined} />
     }
     
     return children

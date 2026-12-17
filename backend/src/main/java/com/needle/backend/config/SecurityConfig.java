@@ -1,6 +1,8 @@
 package com.needle.backend.config;
 
 import jakarta.servlet.DispatcherType;
+import com.needle.backend.domain.user.AuthService;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -28,7 +30,9 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            CsrfTokenRepository csrfTokenRepository
+            CsrfTokenRepository csrfTokenRepository,
+            SecurityContextRepository securityContextRepository,
+            AuthService authService
     ) throws Exception {
 
         http.authorizeHttpRequests(
@@ -57,6 +61,7 @@ public class SecurityConfig {
                                 "/api/health/**"
                         ).permitAll();
 
+                        rules.requestMatchers("/api/admin/**").hasRole("ADMIN");
                         rules.anyRequest().authenticated();
                     }
                 }
@@ -103,6 +108,8 @@ public class SecurityConfig {
             }
         });
 
+        http.addFilterBefore(new ActiveUserFilter(authService, securityContextRepository),
+                AuthorizationFilter.class);
         return http.build();
     }
 

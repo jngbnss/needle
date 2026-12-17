@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import Signup from './Signup.jsx'
-import { signup, getSignupDepartments } from '../api/auth.js'
+import { signup } from '../api/auth.js'
 import { useAuth } from '../contexts/AuthContext.jsx'
 
 // 실제 서버 대신 가짜 함수로 바꿔치기 (테스트마다 응답을 직접 정함)
@@ -24,15 +24,11 @@ function renderSignup() {
 }
 
 // 입력칸 4개를 채움. 빈 문자열인 칸은 건너뜀
-async function fillForm(user, { name = '', email = '', password = '', passwordConfirm = '', departmentId = '11' }) {
+async function fillForm(user, { name = '', email = '', password = '', passwordConfirm = '' }) {
     if (name) await user.type(screen.getByLabelText('이름'), name)
     if (email) await user.type(screen.getByLabelText('이메일'), email)
     if (password) await user.type(screen.getByLabelText('비밀번호'), password)
     if (passwordConfirm) await user.type(screen.getByLabelText('비밀번호 확인'), passwordConfirm)
-    if (departmentId) {
-        await screen.findByRole('option', { name: '개발팀' })
-        await user.selectOptions(screen.getByLabelText('소속 부서'), departmentId)
-    }
 }
 
 const VALID = { name: '강다영', email: 'new@needle.com', password: 'password1', passwordConfirm: 'password1' }
@@ -40,34 +36,15 @@ const VALID = { name: '강다영', email: 'new@needle.com', password: 'password1
 describe('회원가입 화면', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        getSignupDepartments.mockResolvedValue([{ id: 11, name: '개발팀' }])
         // 기본: 로그인 안 한 상태
         useAuth.mockReturnValue({ user: null, isChecking: false })
     })
 
     describe('입력 검증 (서버 요청 전)', () => {
-        it('부서를 선택하지 않으면 가입 요청을 보내지 않는다', async () => {
-            const user = userEvent.setup()
+        it('부서 목록 없이 가입 화면을 사용할 수 있다', () => {
             renderSignup()
-            await fillForm(user, { ...VALID, departmentId: '' })
-            await user.click(screen.getByRole('button', { name: '회원가입' }))
-            expect(screen.getByRole('alert')).toHaveTextContent('소속 부서를 선택해주세요.')
-            expect(signup).not.toHaveBeenCalled()
-        })
-
-        it('가입 가능한 부서가 없으면 관리자 문의를 안내한다', async () => {
-            getSignupDepartments.mockResolvedValueOnce([])
-            renderSignup()
-            expect(await screen.findByText(/가입 가능한 부서가 없습니다/)).toBeInTheDocument()
-        })
-
-        it('부서 목록 조회 실패 후 다시 시도할 수 있다', async () => {
-            getSignupDepartments.mockRejectedValueOnce(new Error('연결 실패'))
-            const user = userEvent.setup()
-            renderSignup()
-            await user.click(await screen.findByRole('button', { name: '다시 시도' }))
-            expect(await screen.findByRole('option', { name: '개발팀' })).toBeInTheDocument()
-            expect(getSignupDepartments).toHaveBeenCalledTimes(2)
+            expect(screen.getByText(/부서 없이 가입 신청/)).toBeInTheDocument()
+            expect(screen.queryByLabelText('소속 부서')).not.toBeInTheDocument()
         })
 
         it('빈 칸이 있으면 안내하고 요청을 보내지 않는다', async () => {
@@ -124,7 +101,7 @@ describe('회원가입 화면', () => {
             await fillForm(user, VALID)
             await user.click(screen.getByRole('button', { name: '회원가입' }))
 
-            expect(signup).toHaveBeenCalledWith('강다영', 'new@needle.com', 'password1', 11)
+            expect(signup).toHaveBeenCalledWith('강다영', 'new@needle.com', 'password1')
             expect(await screen.findByText('로그인 페이지')).toBeInTheDocument()
         })
 

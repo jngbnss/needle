@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import Button from "../components/Button.jsx";
-import { signup, getSignupDepartments } from "../api/auth.js";
+import { signup } from "../api/auth.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import './Login.css'
 
@@ -30,26 +30,6 @@ function Signup() {
     const [form, setForm] = useState({ name: '', email: '', password: '', passwordConfirm: ''})
     const [error, setError] = useState('')
     const [isLoading, setIsLoading] = useState(false)
-    const [departments, setDepartments] = useState([])
-    const [departmentId, setDepartmentId] = useState('')
-    const [departmentsStatus, setDepartmentsStatus] = useState('loading')
-    const [reloadKey, setReloadKey] = useState(0)
-
-    useEffect(() => {
-        let ignore = false
-        getSignupDepartments()
-            .then((list) => {
-                if (ignore) return
-                setDepartments(list)
-                setDepartmentsStatus('done')
-            })
-            .catch(() => {
-                if (ignore) return
-                setDepartmentsStatus('error')
-            })
-        return () => { ignore = true }
-    }, [reloadKey])
-
     const handleChange = (e) => {
         setForm({ ...form, [e.target.id]: e.target.value })
     }
@@ -63,16 +43,11 @@ function Signup() {
             setError(message)
             return
         }
-        if (!departmentId || !departments.some((department) => String(department.id) === departmentId)) {
-            setError('소속 부서를 선택해주세요.')
-            return
-        }
-
         setIsLoading(true)
         setError('')
 
         try {
-            await signup(form.name.trim(), form.email.trim(), form.password, Number(departmentId))
+            await signup(form.name.trim(), form.email.trim(), form.password)
             navigate('/login', { replace: true, state: { signupEmail: form.email }})
         } catch (err) {
             setError(err.status === 409 ? '이미 가입된 이메일입니다.' : err.message)
@@ -96,20 +71,7 @@ function Signup() {
                 <label htmlFor="email">이메일</label>
                 <input id="email" type="email" value={form.email} onChange={handleChange} autoComplete="email"/>
 
-                <label htmlFor="department">소속 부서</label>
-                <select id="department" value={departmentId}
-                    onChange={(e) => setDepartmentId(e.target.value)}
-                    disabled={isLoading || departmentsStatus !== 'done'}>
-                    <option value="">부서를 선택해주세요</option>
-                    {departments.map((department) => (
-                        <option key={department.id} value={department.id}>{department.name}</option>
-                    ))}
-                </select>
-                {departmentsStatus === 'loading' && <p role="status">부서 목록을 불러오는 중입니다.</p>}
-                {departmentsStatus === 'done' && departments.length === 0 && <p>가입 가능한 부서가 없습니다. 관리자에게 문의해주세요.</p>}
-                {departmentsStatus === 'error' && <p role="alert">부서 목록을 불러오지 못했습니다.
-                    <button type="button" onClick={() => { setDepartmentsStatus('loading'); setReloadKey((key) => key + 1) }}>다시 시도</button>
-                </p>}
+                <p>부서는 관리자가 승인할 때 지정합니다. 부서 없이 가입 신청할 수 있습니다.</p>
 
                 <label htmlFor="password">비밀번호</label>
                 <input 
