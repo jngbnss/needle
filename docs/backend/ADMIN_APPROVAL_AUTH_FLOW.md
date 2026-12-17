@@ -1,7 +1,7 @@
 # 2-5 최초 관리자·가입 승인 / 2-6 인증 연결
 
 브랜치: `feat/admin-approval-auth-flow` (2-4 로그아웃 브랜치에서 분기).
-PR #7의 로그아웃 변경이 선행되어야 한다. #7이 아직 열려 있어 이번 PR은 `feat/auth-logout`을 비교 대상으로 사용한다. #7을 main에 병합한 뒤 이번 PR의 대상을 main으로 변경하고 최종 diff·CI를 확인한다. 이번 PR을 로그아웃 브랜치에 먼저 병합하지 않는다.
+로그아웃 PR #7은 main에 병합되었으며 이번 PR #8의 비교 대상은 main이다. 최신 커밋의 최종 diff·CI를 확인한 뒤 병합한다.
 
 ## 구현
 
@@ -36,6 +36,7 @@ PR #7의 로그아웃 변경이 선행되어야 한다. #7이 아직 열려 있�
 ## 검증 범위
 
 - 실행 결과: 백엔드 Mock 테스트 33개, 프론트 테스트 189개 통과. 프론트 build 성공.
+- CI에서 기존 부서 중복 오류 테스트의 기대값 누락을 발견했다. 새 계약인 409/DEPARTMENT_ALREADY_EXISTS로 갱신하고, 알 수 없는 고유 제약은 여전히 안전한 500인지 별도 검증했다. 관련 단위 테스트 4개 통과.
 - lint 오류 없음 (기존 AuthContext Fast Refresh 경고 1개). `git diff --check` 통과.
 - 백엔드: MockMvc, Mockito Repository/서비스, 실제 입력 검증·PasswordEncoder·세션·CSRF.
 - 프론트: Vitest/RTL. 실제 App·AuthProvider·API client, fetch만 Mock으로 교체한 인증 흐름.
