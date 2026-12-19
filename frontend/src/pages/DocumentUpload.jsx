@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { uploadDocument } from '../api/documents.js'
 import { formatFileSize, validateDocumentFile } from '../utils/documentFile.js'
 import './DocumentUpload.css'
+import { useAuth } from '../contexts/AuthContext.jsx'
+import DocumentScopeFields from '../components/DocumentScopeFields.jsx'
 
 // 서버가 400의 이유를 알려주지 않아서, 흔한 원인을 함께 안내
 const INVALID_FILE_HINT = 'UTF-8로 저장된 TXT 파일인지 확인해주세요.'
@@ -17,6 +19,8 @@ function errorMessage(err) {
 
 function DocumentUpload() {
     const navigate = useNavigate()
+    const { user } = useAuth()
+    const [scope, setScope] = useState({ visibility: user.role === 'ADMIN' ? 'COMPANY' : 'DEPARTMENT', departmentId: '' })
     const [file, setFile] = useState(null)
     const [error, setError] = useState('')
     const [isUploading, setIsUploading] = useState(false)
@@ -41,7 +45,7 @@ function DocumentUpload() {
         setError('')
 
         try {
-            const document = await uploadDocument(file)
+            const document = await uploadDocument(file, scope)
             navigate('/documents', { state: { uploadedName: document.name } })
         } catch (err) {
             setError(errorMessage(err))
@@ -58,6 +62,7 @@ function DocumentUpload() {
             </ul>
 
             <form className="upload-form" onSubmit={handleSubmit} noValidate>
+                <DocumentScopeFields admin={user.role === 'ADMIN'} scope={scope} onChange={setScope} disabled={isUploading} />
                 <label htmlFor="document-file">파일 선택</label>
                 <input
                     id="document-file"

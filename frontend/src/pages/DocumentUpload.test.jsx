@@ -1,3 +1,4 @@
+vi.mock('../contexts/AuthContext.jsx', () => ({ useAuth: () => ({ user: { role: 'MANAGER' } }) }))
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -98,7 +99,7 @@ describe('문서 등록 화면', () => {
             await user.upload(fileInput(), file)
             await user.click(submitButton())
 
-            expect(uploadDocument).toHaveBeenCalledWith(file)
+            expect(uploadDocument).toHaveBeenCalledWith(file, { visibility: 'DEPARTMENT', departmentId: '' })
             expect(await screen.findByText('문서함 페이지 guide.txt')).toBeInTheDocument()
         })
 

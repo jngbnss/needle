@@ -18,6 +18,11 @@ export function toDocument(data) {
             documentVersion: data.documentVersion,
             indexErrorCode: data.indexErrorCode,
         }),
+        ...(data.visibility !== undefined && {
+            visibility: data.visibility,
+            departmentId: data.departmentId,
+            canManage: data.canManage,
+        }),
     }
 }
 
@@ -36,10 +41,31 @@ export async function indexDocument(id) {
     return toDocument(data)
 }
 
-export async function uploadDocument(file) {
+export async function uploadDocument(file, scope) {
     const formData = new FormData()
     formData.append('file', file)
+    if (scope?.visibility) formData.append('visibility', scope.visibility)
+    if (scope?.visibility === 'DEPARTMENT' && scope.departmentId) formData.append('departmentId', scope.departmentId)
 
     const data = await request('/documents', { method: 'POST', body: formData })
     return toDocument(data)
+}
+
+export async function replaceDocument(id, version, file) {
+    const formData = new FormData()
+    formData.append('file', file)
+    const data = await request(`/documents/${id}?expectedVersion=${version}`, { method: 'PUT', body: formData })
+    return toDocument(data)
+}
+
+export async function changeDocumentAccess(id, expectedVersion, scope) {
+    const data = await request(`/documents/${id}/access`, { method: 'PATCH', body: {
+        expectedVersion, visibility: scope.visibility,
+        departmentId: scope.visibility === 'DEPARTMENT' && scope.departmentId ? Number(scope.departmentId) : null,
+    } })
+    return toDocument(data)
+}
+
+export function deleteDocument(id, expectedVersion) {
+    return request(`/documents/${id}?expectedVersion=${expectedVersion}`, { method: 'DELETE' })
 }

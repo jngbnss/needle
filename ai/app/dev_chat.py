@@ -122,7 +122,7 @@ class AnswerClient(OllamaClient):
         return await model_call(super().generate(question), "MODEL_UNAVAILABLE")
 
 
-def public_result(result, request_id):
+def public_result(result, request_id, allowed_documents=None):
     if type(result) is not dict or type(result.get("answer")) is not str or not result["answer"].strip():
         raise ValueError("Invalid answer")
     if type(result.get("sources")) is not list:
@@ -132,6 +132,10 @@ def public_result(result, request_id):
         key = (chunk["document_id"], chunk["document_version"], chunk["chunk_order"])
         if any(type(value) is not int for value in key) or key[0] < 1 or key[1] < 1 or key[2] < 0:
             raise ValueError("Invalid source identifiers")
+        if allowed_documents is not None and not any(
+                item["documentId"] == key[0] and item["documentVersion"] == key[1]
+                for item in allowed_documents):
+            raise ValueError("Source is outside the authorized document versions")
         if key in seen:
             continue
         text, location = chunk["chunk_text"], chunk["source_location"]
@@ -201,7 +205,7 @@ class DevChatService:
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
                 if disconnect in done:
                     return Response(status_code=499, headers={"X-Request-ID": request_id})
-                body = public_result(work.result(), request_id)
+                body = public_result(work.result(), request_id, allowed_documents)
                 return JSONResponse(body, headers={"X-Request-ID": request_id})
         except ChatError as error:
             return error_response(error, request_id)

@@ -19,6 +19,7 @@ class DocumentIndexPersistenceTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired DocumentIndexStateService state;
     @Autowired DocumentRepository documents;
+    @Autowired DocumentService documentService;
     private Long userId;
     private Long documentId;
 
@@ -66,5 +67,35 @@ class DocumentIndexPersistenceTests {
             if (reference.documentId().equals(documentId)) return true;
         }
         return false;
+    }
+
+    @Test
+    void deletionInvalidatesInFlightIndexAndRemovesSearchAndDetail() {
+        var request = state.begin(documentId, userId);
+        documentService.delete(documentId, userId, 1);
+        assertFalse(state.finish(request, IndexStatus.COMPLETED, null));
+        assertFalse(isSearchable());
+        assertThrows(DocumentException.class, new Executable() {
+            @Override public void execute() { documentService.findById(documentId, userId); }
+        });
+    }
+
+    @Test
+    void actualScopeQueriesExcludeAnotherDepartmentAndDeletedRows() {
+        Long department = jdbc.queryForObject("INSERT INTO backend.departments(name) VALUES (?) RETURNING id",
+                Long.class, "scope-" + UUID.randomUUID());
+        Long privateDocument = null;
+        try {
+            privateDocument = jdbc.queryForObject("INSERT INTO backend.documents(filename,content,uploaded_by,visibility,department_id,index_status) "
+                            + "VALUES ('private.txt','private',?,'DEPARTMENT',?,'COMPLETED') RETURNING id",
+                    Long.class, userId, department);
+            assertEquals(1, documents.findVisibleCompleted(false, department).size());
+            assertTrue(documents.findVisibleCompleted(false, -1L).isEmpty());
+            jdbc.update("UPDATE backend.documents SET deleted_at=CURRENT_TIMESTAMP WHERE id=?", privateDocument);
+            assertTrue(documents.findVisibleCompleted(false, department).isEmpty());
+        } finally {
+            if (privateDocument != null) jdbc.update("DELETE FROM backend.documents WHERE id=?", privateDocument);
+            jdbc.update("DELETE FROM backend.departments WHERE id=?", department);
+        }
     }
 }

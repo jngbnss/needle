@@ -48,7 +48,7 @@ export default function DocumentIndexStatus({ document, onUpdated }) {
         {document.indexStatus === 'PROCESSING' && <p>처리가 15분 이상 중단되면 다시 시도할 수 있습니다.</p>}
         <button type="button" disabled={busy} onClick={() => run(false)}
             aria-label={`${document.name} 상태 새로고침`}>상태 새로고침</button>
-        {canManage(user) && document.indexStatus !== 'COMPLETED' &&
+        {(document.canManage ?? canManage(user)) && document.indexStatus !== 'COMPLETED' &&
             <button type="button" disabled={busy} onClick={() => run(true)}
                 aria-label={`${document.name} 검색 준비 재시도`}>{busy ? '확인 중...' : '검색 준비 재시도'}</button>}
         {error && <p role="alert">{error}</p>}

@@ -21,7 +21,7 @@ class DocumentIndexServiceTests {
         when(state.begin(1L, 7L)).thenReturn(request);
         when(state.finish(request, IndexStatus.COMPLETED, null)).thenReturn(true);
         DocumentResponse response = new DocumentResponse(1L, "guide.txt", "본문", 1, IndexStatus.COMPLETED, null);
-        when(documents.findById(1L)).thenReturn(response);
+        when(documents.findById(1L, 7L)).thenReturn(response);
         assertSame(response, service.index(1L, 7L));
         var order = inOrder(state, client);
         order.verify(state).begin(1L, 7L);

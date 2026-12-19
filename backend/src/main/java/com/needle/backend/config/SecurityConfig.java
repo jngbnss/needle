@@ -64,6 +64,9 @@ public class SecurityConfig {
                         rules.requestMatchers("/api/admin/**").hasRole("ADMIN");
                         rules.requestMatchers(HttpMethod.POST, "/api/documents", "/api/documents/*/index")
                                 .hasAnyRole("MANAGER", "ADMIN");
+                        rules.requestMatchers(HttpMethod.PUT, "/api/documents/*").hasAnyRole("MANAGER", "ADMIN");
+                        rules.requestMatchers(HttpMethod.PATCH, "/api/documents/*/access").hasAnyRole("MANAGER", "ADMIN");
+                        rules.requestMatchers(HttpMethod.DELETE, "/api/documents/*").hasAnyRole("MANAGER", "ADMIN");
                         rules.anyRequest().authenticated();
                     }
                 }

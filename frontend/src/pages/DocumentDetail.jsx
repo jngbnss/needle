@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { getDocument } from '../api/documents.js'
 import './DocumentDetail.css'
 import DocumentIndexStatus from '../components/DocumentIndexStatus.jsx'
+import DocumentManagement from '../components/DocumentManagement.jsx'
 
 function DocumentDetail() {
     const { id } = useParams()
@@ -44,8 +45,10 @@ function DocumentDetailContent({ id }) {
         </div>}
         {status === 'done' && <>
             <h1>{document.name}</h1>
+            {document.visibility && <p>버전 {document.documentVersion} · {document.visibility === 'COMPANY' ? '전사 공개' : '부서 전용'}</p>}
             <DocumentIndexStatus document={document} onUpdated={setDocument} />
             <div className="document-detail-content">{document.content}</div>
+            <DocumentManagement key={`${document.id}:${document.documentVersion}`} document={document} onUpdated={setDocument} />
         </>}
     </section>
 }

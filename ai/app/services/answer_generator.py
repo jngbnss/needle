@@ -52,6 +52,12 @@ async def generate_answer(
     if not chunks:
         return {"answer": NO_EVIDENCE_ANSWER, "sources": []}
 
+    # 백엔드가 허용하지 않은 문서·버전은 모델에 전달하는 단계부터 차단한다.
+    if allowed_documents is not None:
+        allowed = {(item["documentId"], item["documentVersion"]) for item in allowed_documents}
+        if any((chunk["document_id"], chunk["document_version"]) not in allowed for chunk in chunks):
+            raise ValueError("검색 범위 밖의 문서가 반환되었습니다.")
+
     prompt = build_answer_prompt(question, chunks)
 
     answer = await ollama_client.generate(prompt)

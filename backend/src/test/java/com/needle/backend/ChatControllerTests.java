@@ -53,7 +53,7 @@ class ChatControllerTests {
     void loggedInMemberReceivesAnswerAndSources() throws Exception {
         ChatSource source = new ChatSource(900001L, 1, 0,
                 "식대는 하루 1만원입니다.", "meal_policy.txt:chars[0:100]");
-        when(chatService.ask(any(ChatRequest.class))).thenReturn(
+        when(chatService.ask(any(ChatRequest.class), eq(7L))).thenReturn(
                 new ChatResponse("request-1", "하루 1만원입니다.", List.of(source)));
 
         mvc.perform(post("/api/chat").session(authenticatedSession()).with(csrf())
@@ -64,7 +64,7 @@ class ChatControllerTests {
                 .andExpect(jsonPath("$.answer").value("하루 1만원입니다."))
                 .andExpect(jsonPath("$.sources[0].documentId").value(900001))
                 .andExpect(jsonPath("$.sources[0].chunkText").value("식대는 하루 1만원입니다."));
-        verify(chatService).ask(new ChatRequest("식대 얼마야?"));
+        verify(chatService).ask(new ChatRequest("식대 얼마야?"), 7L);
     }
 
     @Test
@@ -115,25 +115,25 @@ class ChatControllerTests {
     @Test
     void aiWhitespaceIsRemovedBeforeLengthValidation() throws Exception {
         String question = "가".repeat(2000);
-        when(chatService.ask(new ChatRequest(question))).thenReturn(
+        when(chatService.ask(new ChatRequest(question), 7L)).thenReturn(
                 new ChatResponse("request-1", "답변입니다.", List.of()));
         mvc.perform(post("/api/chat").session(authenticatedSession()).with(csrf())
                         .contentType("application/json")
                         .content("{\"question\":\"\\u00a0" + question + "\\u202f\"}"))
                 .andExpect(status().isOk());
-        verify(chatService).ask(new ChatRequest(question));
+        verify(chatService).ask(new ChatRequest(question), 7L);
     }
 
     @Test
     void validEmojiIsAllowedAndInternalSpacesAreKept() throws Exception {
         String question = "😀 식대 얼마야?";
-        when(chatService.ask(new ChatRequest(question))).thenReturn(
+        when(chatService.ask(new ChatRequest(question), 7L)).thenReturn(
                 new ChatResponse("request-1", "답변입니다.", List.of()));
         mvc.perform(post("/api/chat").session(authenticatedSession()).with(csrf())
                         .contentType("application/json")
                         .content("{\"question\":\"" + question + "\"}"))
                 .andExpect(status().isOk());
-        verify(chatService).ask(new ChatRequest(question));
+        verify(chatService).ask(new ChatRequest(question), 7L);
     }
 
     @Test
@@ -158,7 +158,7 @@ class ChatControllerTests {
 
     @Test
     void aiFailureReturnsMessageAndRequestId() throws Exception {
-        when(chatService.ask(any(ChatRequest.class))).thenThrow(new ChatException(
+        when(chatService.ask(any(ChatRequest.class), eq(7L))).thenThrow(new ChatException(
                 HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE",
                 "AI 서버에 연결할 수 없습니다.", "request-1"));
         mvc.perform(post("/api/chat").session(authenticatedSession()).with(csrf())

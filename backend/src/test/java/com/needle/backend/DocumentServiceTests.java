@@ -4,6 +4,9 @@ import com.needle.backend.domain.document.*;
 import com.needle.backend.domain.document.dto.DocumentResponse;
 import com.needle.backend.domain.user.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import com.needle.backend.domain.department.Department;
+import com.needle.backend.domain.department.DepartmentRepository;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -22,7 +25,9 @@ import static org.mockito.Mockito.*;
 class DocumentServiceTests {
     private final DocumentRepository documents = mock(DocumentRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final DocumentService service = new DocumentService(documents, users, new DocumentFileValidator());
+    private final DepartmentRepository departments = mock(DepartmentRepository.class);
+    @BeforeEach void setup() { activeUser(Role.ADMIN); }
+    private final DocumentService service = new DocumentService(documents, users, new DocumentFileValidator(), departments);
 
     @ParameterizedTest
     @EnumSource(value = Role.class, names = {"MANAGER", "ADMIN"})
@@ -65,9 +70,9 @@ class DocumentServiceTests {
     void returnsListAndEmptyList() {
         Document document = new Document("guide.txt", "본문", mock(User.class));
         ReflectionTestUtils.setField(document, "id", 1L);
-        when(documents.findAll()).thenReturn(List.of(document)).thenReturn(List.of());
-        assertEquals(List.of(new DocumentResponse(1L, "guide.txt", "본문")), service.findAll());
-        assertTrue(service.findAll().isEmpty());
+        when(documents.findVisible(true, null)).thenReturn(List.of(document)).thenReturn(List.of());
+        assertEquals(List.of(DocumentResponse.from(document, true)), service.findAll(7L));
+        assertTrue(service.findAll(7L).isEmpty());
     }
 
     @Test
@@ -75,7 +80,7 @@ class DocumentServiceTests {
         Document document = new Document("guide.txt", "전체 본문", mock(User.class));
         ReflectionTestUtils.setField(document, "id", 1L);
         when(documents.findById(1L)).thenReturn(Optional.of(document));
-        assertEquals(new DocumentResponse(1L, "guide.txt", "전체 본문"), service.findById(1L));
+        assertEquals(DocumentResponse.from(document, true), service.findById(1L, 7L));
     }
 
     @Test
@@ -84,7 +89,7 @@ class DocumentServiceTests {
         DocumentException error = assertThrows(DocumentException.class, new Executable() {
             @Override
             public void execute() {
-                service.findById(99L);
+                service.findById(99L, 7L);
             }
         });
         assertEquals(HttpStatus.NOT_FOUND, error.getStatus());
@@ -94,6 +99,12 @@ class DocumentServiceTests {
     private User activeUser(Role role) {
         User user = mock(User.class);
         when(user.getRole()).thenReturn(role);
+        if (role == Role.MANAGER) {
+            Department department = new Department("개발팀");
+            ReflectionTestUtils.setField(department, "id", 10L);
+            when(user.getDepartment()).thenReturn(department);
+            when(departments.findById(10L)).thenReturn(Optional.of(department));
+        }
         when(user.getStatus()).thenReturn(AccountStatus.ACTIVE);
         when(users.findById(7L)).thenReturn(Optional.of(user));
         return user;
