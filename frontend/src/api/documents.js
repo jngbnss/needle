@@ -13,6 +13,11 @@ export function toDocument(data) {
         name: data.filename,
         content,
         preview: chars.length > PREVIEW_LENGTH ? `${chars.slice(0, PREVIEW_LENGTH).join('')}…` : oneLine,
+        ...(data.indexStatus !== undefined && {
+            indexStatus: data.indexStatus,
+            documentVersion: data.documentVersion,
+            indexErrorCode: data.indexErrorCode,
+        }),
     }
 }
 
@@ -23,6 +28,11 @@ export async function getDocuments() {
 
 export async function getDocument(id) {
     const data = await request(`/documents/${encodeURIComponent(id)}`)
+    return toDocument(data)
+}
+
+export async function indexDocument(id) {
+    const data = await request(`/documents/${encodeURIComponent(id)}/index`, { method: 'POST' })
     return toDocument(data)
 }
 

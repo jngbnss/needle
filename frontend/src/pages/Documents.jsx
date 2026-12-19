@@ -4,6 +4,7 @@ import { getDocuments } from '../api/documents.js'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { canManage } from '../utils/roles.js'
 import './Documents.css'
+import DocumentIndexStatus from '../components/DocumentIndexStatus.jsx'
 
 function Documents () {
     const { user } = useAuth()
@@ -81,6 +82,9 @@ function Documents () {
                                     <Link to={`/documents/${document.id}`}>{document.name}</Link>
                                 </p>
                                 <p className="documents-preview">{document.preview}</p>
+                                <DocumentIndexStatus document={document} onUpdated={(updated) => {
+                                    setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
+                                }} />
                             </li>
                         ))}
                     </ul>

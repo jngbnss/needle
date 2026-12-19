@@ -72,6 +72,7 @@ function DocumentUpload() {
                     </p>
                 )}
                 {error && <p className="upload-error" role="alert">{error}</p>}
+                {isUploading && <p role="status">문서를 저장한 뒤 AI 검색을 준비합니다. 잠시 기다려주세요.</p>}
 
                 <div className="upload-actions">
                     <Link to="/documents">취소</Link>

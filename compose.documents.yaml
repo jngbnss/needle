@@ -1,0 +1,32 @@
+# 업로드 문서 전용 모드. compose.demo.yaml과 함께 사용하지 않는다.
+services:
+  documents-db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_ADMIN_USER}
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./infra/documents/prepare-db.sh:/documents/prepare-db.sh:ro
+      - ./infra/documents/schema.sql:/documents/schema.sql:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["sed 's/\r$$//' /documents/prepare-db.sh | /bin/sh"]
+    restart: "no"
+
+  ai-server:
+    environment:
+      ENABLE_DOCUMENT_INDEXING: "true"
+      DOCUMENT_INDEX_DATABASE_URL: "dbname=needle_documents_uploads"
+      ENABLE_UPLOADED_CHAT: "true"
+      ENABLE_INTERNAL_CHAT: "true"
+      ENABLE_DEV_CHAT: "false"
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN is required}
+      OLLAMA_CHAT_TIMEOUT_SECONDS: "210"
+    depends_on:
+      documents-db:
+        condition: service_completed_successfully

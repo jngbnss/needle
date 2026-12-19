@@ -163,7 +163,7 @@ class DevChatService:
         self.answer = generate_answer
         self.runtime = runtime
 
-    async def prepare_and_answer(self, question, answer_budget):
+    async def prepare_and_answer(self, question, answer_budget, allowed_documents=None):
         if self.runtime:
             try:
                 await self.runtime.ensure_ready()
@@ -172,9 +172,12 @@ class DevChatService:
             except ModelPreparationError:
                 raise ChatError(503, "NOT_READY", "두 AI 모델을 준비하지 못했습니다. 모델 상태와 메모리를 확인해 주세요.") from None
         async with asyncio.timeout(answer_budget):
-            return await self.answer(question, self.database_url, self.embedding_client, self.ollama_client)
+            if allowed_documents is None:
+                return await self.answer(question, self.database_url, self.embedding_client, self.ollama_client)
+            return await self.answer(question, self.database_url, self.embedding_client, self.ollama_client,
+                                     allowed_documents=allowed_documents)
 
-    async def respond(self, request, *, question=None, request_id=None, started=None):
+    async def respond(self, request, *, question=None, request_id=None, started=None, allowed_documents=None):
         request_id = request_id or str(uuid4())
         tasks = []
         acquired = False
@@ -189,7 +192,10 @@ class DevChatService:
             remaining = self.deadline - (asyncio.get_running_loop().time() - started)
             preparation_budget = self.runtime.prepare_timeout if self.runtime else 0
             async with asyncio.timeout(remaining + preparation_budget):
-                work = asyncio.create_task(self.prepare_and_answer(question, remaining))
+                if allowed_documents is None:
+                    work = asyncio.create_task(self.prepare_and_answer(question, remaining))
+                else:
+                    work = asyncio.create_task(self.prepare_and_answer(question, remaining, allowed_documents))
                 disconnect = asyncio.create_task(wait_for_disconnect(request))
                 tasks = [work, disconnect]
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)

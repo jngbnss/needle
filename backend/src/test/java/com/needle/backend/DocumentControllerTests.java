@@ -37,12 +37,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DocumentControllerTests {
     @Autowired MockMvc mvc;
     @MockitoBean DocumentService documentService;
+    @MockitoBean DocumentIndexService indexService;
     @MockitoBean AuthService authService;
 
     @ParameterizedTest
     @EnumSource(value = Role.class, names = {"MANAGER", "ADMIN"})
     void uploadReturns201AndUsesSessionUserInsteadOfClientId(Role role) throws Exception {
         MockMultipartFile file = file();
+        when(indexService.index(1L, 7L)).thenReturn(new DocumentResponse(1L, "guide.txt", "본문"));
         when(documentService.upload(any(), eq(7L))).thenReturn(new DocumentResponse(1L, "guide.txt", "본문"));
         mvc.perform(multipart("/api/documents").file(file).param("userId", "99")
                         .session(session(role)).with(csrf()))
@@ -138,6 +140,28 @@ class DocumentControllerTests {
                 HttpStatus.PAYLOAD_TOO_LARGE, "DOCUMENT_TOO_LARGE", "파일은 1MB 이하여야 합니다."));
         mvc.perform(multipart("/api/documents").file(file()).session(session).with(csrf()))
                 .andExpect(status().isPayloadTooLarge());
+    }
+
+    @Test
+    void indexRetryRequiresManagerRoleAndCsrf() throws Exception {
+        mvc.perform(post("/api/documents/1/index").session(session(Role.EMPLOYEE)).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/documents/1/index").session(session(Role.ADMIN)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(indexService);
+        when(indexService.index(1L, 7L)).thenReturn(new DocumentResponse(1L, "guide.txt", "본문", 1, IndexStatus.COMPLETED, null));
+        mvc.perform(post("/api/documents/1/index").session(session(Role.ADMIN)).with(csrf()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.indexStatus").value("COMPLETED"));
+    }
+
+    @Test
+    void uploadRemainsCreatedWhenAiFails() throws Exception {
+        DocumentResponse saved = new DocumentResponse(1L, "guide.txt", "본문");
+        when(documentService.upload(any(), eq(7L))).thenReturn(saved);
+        when(indexService.index(1L, 7L)).thenThrow(new DocumentException(HttpStatus.SERVICE_UNAVAILABLE, "INDEX_UNAVAILABLE", "실패"));
+        when(documentService.findById(1L)).thenReturn(new DocumentResponse(1L, "guide.txt", "본문", 1, IndexStatus.FAILED, "INDEX_UNAVAILABLE"));
+        mvc.perform(multipart("/api/documents").file(file()).session(session(Role.ADMIN)).with(csrf()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.indexStatus").value("FAILED"));
     }
 
     private MockMultipartFile file() {

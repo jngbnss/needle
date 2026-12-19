@@ -1,6 +1,7 @@
 import json
 
 from app.services.document_searcher import search_documents
+from app.services.document_searcher import search_uploaded_documents
 from app.services.embedding import EmbeddingClient
 from app.services.ollama import OllamaClient
 
@@ -36,13 +37,17 @@ async def generate_answer(
     embedding_client: EmbeddingClient,
     ollama_client: OllamaClient,
     top_k: int = 5,
+    allowed_documents=None,
 ) -> dict:
-    chunks = await search_documents(
-        question=question,
-        database_url=database_url,
-        embedding_client=embedding_client,
-        top_k=top_k,
-    )
+    if allowed_documents is None:
+        chunks = await search_documents(
+            question=question, database_url=database_url,
+            embedding_client=embedding_client, top_k=top_k,
+        )
+    else:
+        chunks = await search_uploaded_documents(
+            question, database_url, embedding_client, allowed_documents, top_k,
+        )
 
     if not chunks:
         return {"answer": NO_EVIDENCE_ANSWER, "sources": []}

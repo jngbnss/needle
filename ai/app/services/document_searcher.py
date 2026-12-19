@@ -1,4 +1,5 @@
 import psycopg
+import json
 from psycopg.rows import dict_row
 
 from app.services.embedding import EmbeddingClient
@@ -75,3 +76,27 @@ async def search_documents(
         question_embedding=question_embedding,
         top_k=top_k,
     )
+
+
+async def search_uploaded_documents(question, database_url, embedding_client, allowed_documents, top_k=5):
+    if not allowed_documents:
+        return []
+    if not 1 <= top_k <= 5 or len(allowed_documents) > 256:
+        raise ValueError("검색 범위를 확인해주세요.")
+    vector = await embedding_client.embed(question)
+    if len(vector) != 1024:
+        raise ValueError("질문 임베딩은 1024차원이어야 합니다.")
+    vector_text = "[" + ",".join(str(value) for value in vector) + "]"
+    query = """
+        SELECT c.document_id, c.document_version, c.chunk_order,
+               c.chunk_text, c.source_location, c.embedding <=> %s::vector AS distance
+        FROM ai.document_chunks c
+        JOIN ai.document_index_jobs j
+          ON j.document_id = c.document_id AND j.document_version = c.document_version
+        JOIN jsonb_to_recordset(%s::jsonb) AS a("documentId" bigint, "documentVersion" integer)
+          ON a."documentId" = c.document_id AND a."documentVersion" = c.document_version
+        ORDER BY distance ASC, c.id ASC LIMIT %s
+    """
+    async with await psycopg.AsyncConnection.connect(database_url, autocommit=True, row_factory=dict_row) as db:
+        cursor = await db.execute(query, (vector_text, json.dumps(allowed_documents), top_k))
+        return await cursor.fetchall()
