@@ -1,3 +1,10 @@
+ai:
+  base-url: ${AI_BASE_URL:http://127.0.0.1:8000}
+  service-token: ${AI_SERVICE_TOKEN:}
+  # 기존: timeout-seconds: ${AI_TIMEOUT_SECONDS:120}
+  # AI 준비 600초 + 답변 240초에 여유 30초를 더한다. 프론트 제한은 900초다.
+  timeout-seconds: ${AI_TIMEOUT_SECONDS:870}
+
 app:
   bootstrap-admin:
     enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}

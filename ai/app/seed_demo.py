@@ -1,7 +1,8 @@
 import asyncio
 from pathlib import Path
 
-import psycopg from psycopg.conninfo import conninfo_to_dict
+import psycopg
+from psycopg.conninfo import conninfo_to_dict
 
 from app.database import get_database_url
 from app.services.document_chunker import CHUNK_OVERLAP, CHUNK_SIZE, chunk_document
