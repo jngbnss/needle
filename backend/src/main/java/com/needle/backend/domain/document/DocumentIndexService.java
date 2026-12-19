@@ -16,7 +16,7 @@ public class DocumentIndexService {
     // AI 대기 중에는 백엔드 DB 트랜잭션을 유지하지 않는다.
     public DocumentResponse index(Long id, Long userId) {
         DocumentIndexRequest request = state.begin(id, userId);
-        if (request == null) return documents.findById(id);
+        if (request == null) return documents.findById(id, userId);
         try {
             client.index(request);
             if (!state.finish(request, IndexStatus.COMPLETED, null)) {
@@ -29,6 +29,6 @@ public class DocumentIndexService {
             state.finish(request, IndexStatus.FAILED, "INDEX_FAILED");
             throw new DocumentException(HttpStatus.BAD_GATEWAY, "INDEX_FAILED", "문서 검색 준비에 실패했습니다.");
         }
-        return documents.findById(id);
+        return documents.findById(id, userId);
     }
 }

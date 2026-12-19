@@ -45,7 +45,7 @@ class DocumentControllerTests {
     void uploadReturns201AndUsesSessionUserInsteadOfClientId(Role role) throws Exception {
         MockMultipartFile file = file();
         when(indexService.index(1L, 7L)).thenReturn(new DocumentResponse(1L, "guide.txt", "본문"));
-        when(documentService.upload(any(), eq(7L))).thenReturn(new DocumentResponse(1L, "guide.txt", "본문"));
+        when(documentService.upload(any(), eq(7L), isNull(), isNull())).thenReturn(new DocumentResponse(1L, "guide.txt", "본문"));
         mvc.perform(multipart("/api/documents").file(file).param("userId", "99")
                         .session(session(role)).with(csrf()))
                 .andExpect(status().isCreated())
@@ -53,7 +53,7 @@ class DocumentControllerTests {
                 .andExpect(jsonPath("$.filename").value("guide.txt"))
                 .andExpect(jsonPath("$.content").value("본문"))
                 .andExpect(jsonPath("$.uploadedBy").doesNotExist());
-        verify(documentService).upload(file, 7L);
+        verify(documentService).upload(file, 7L, null, null);
     }
 
     @Test
@@ -62,7 +62,7 @@ class DocumentControllerTests {
         mvc.perform(multipart("/api/documents").file(file()).session(session).with(csrf()))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(documentService);
-        when(documentService.findAll()).thenReturn(List.of());
+        when(documentService.findAll(7L)).thenReturn(List.of());
         mvc.perform(get("/api/documents").session(session))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
     }
@@ -110,8 +110,8 @@ class DocumentControllerTests {
     void listAndDetailReturnFrontendContract() throws Exception {
         MockHttpSession session = session(Role.EMPLOYEE);
         DocumentResponse response = new DocumentResponse(1L, "guide.txt", "전체 본문");
-        when(documentService.findAll()).thenReturn(List.of(response));
-        when(documentService.findById(1L)).thenReturn(response);
+        when(documentService.findAll(7L)).thenReturn(List.of(response));
+        when(documentService.findById(1L, 7L)).thenReturn(response);
         mvc.perform(get("/api/documents").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].filename").value("guide.txt"));
         mvc.perform(get("/api/documents/1").session(session))
@@ -120,7 +120,7 @@ class DocumentControllerTests {
 
     @Test
     void missingDocumentHasStructured404AndRequestId() throws Exception {
-        when(documentService.findById(99L)).thenThrow(new DocumentException(
+        when(documentService.findById(99L, 7L)).thenThrow(new DocumentException(
                 HttpStatus.NOT_FOUND, "DOCUMENT_NOT_FOUND", "문서를 찾을 수 없습니다."));
         mvc.perform(get("/api/documents/99").session(session(Role.EMPLOYEE)))
                 .andExpect(status().isNotFound())
@@ -131,12 +131,12 @@ class DocumentControllerTests {
     @Test
     void invalidAndOversizedFilesReturnSafeErrors() throws Exception {
         MockHttpSession session = session(Role.ADMIN);
-        when(documentService.upload(any(), eq(7L))).thenThrow(new DocumentException(
+        when(documentService.upload(any(), eq(7L), isNull(), isNull())).thenThrow(new DocumentException(
                 HttpStatus.BAD_REQUEST, "INVALID_DOCUMENT_FILE", "UTF-8 파일을 선택해주세요."));
         mvc.perform(multipart("/api/documents").file(file()).session(session).with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_DOCUMENT_FILE"));
-        when(documentService.upload(any(), eq(7L))).thenThrow(new DocumentException(
+        when(documentService.upload(any(), eq(7L), isNull(), isNull())).thenThrow(new DocumentException(
                 HttpStatus.PAYLOAD_TOO_LARGE, "DOCUMENT_TOO_LARGE", "파일은 1MB 이하여야 합니다."));
         mvc.perform(multipart("/api/documents").file(file()).session(session).with(csrf()))
                 .andExpect(status().isPayloadTooLarge());
@@ -157,11 +157,35 @@ class DocumentControllerTests {
     @Test
     void uploadRemainsCreatedWhenAiFails() throws Exception {
         DocumentResponse saved = new DocumentResponse(1L, "guide.txt", "본문");
-        when(documentService.upload(any(), eq(7L))).thenReturn(saved);
+        when(documentService.upload(any(), eq(7L), isNull(), isNull())).thenReturn(saved);
         when(indexService.index(1L, 7L)).thenThrow(new DocumentException(HttpStatus.SERVICE_UNAVAILABLE, "INDEX_UNAVAILABLE", "실패"));
-        when(documentService.findById(1L)).thenReturn(new DocumentResponse(1L, "guide.txt", "본문", 1, IndexStatus.FAILED, "INDEX_UNAVAILABLE"));
+        when(documentService.findById(1L, 7L)).thenReturn(new DocumentResponse(1L, "guide.txt", "본문", 1, IndexStatus.FAILED, "INDEX_UNAVAILABLE"));
         mvc.perform(multipart("/api/documents").file(file()).session(session(Role.ADMIN)).with(csrf()))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.indexStatus").value("FAILED"));
+    }
+
+    @Test
+    void employeeCannotModifyAccessReplaceOrDelete() throws Exception {
+        MockHttpSession employee = session(Role.EMPLOYEE);
+        mvc.perform(delete("/api/documents/1").param("expectedVersion", "1").session(employee).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/documents/1/access").session(employee).with(csrf())
+                        .contentType("application/json").content("{\"visibility\":\"COMPANY\",\"expectedVersion\":1}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/api/documents/1")
+                        .file(file()).param("expectedVersion", "1").session(employee).with(csrf()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(documentService, indexService);
+    }
+
+    @Test
+    void deletingRequiresCsrfAndPassesVersionAndActor() throws Exception {
+        MockHttpSession admin = session(Role.ADMIN);
+        mvc.perform(delete("/api/documents/1").param("expectedVersion", "2").session(admin))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/documents/1").param("expectedVersion", "2").session(admin).with(csrf()))
+                .andExpect(status().isNoContent());
+        verify(documentService).delete(1L, 7L, 2);
     }
 
     private MockMultipartFile file() {

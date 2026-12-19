@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { getDocuments, getDocument, uploadDocument, indexDocument, toDocument } from './documents.js'
+import { getDocuments, getDocument, uploadDocument, indexDocument, replaceDocument, deleteDocument, changeDocumentAccess, toDocument } from './documents.js'
 import { request } from './client.js'
 
 vi.mock('./client.js', () => ({ request: vi.fn() }))
@@ -116,5 +116,26 @@ describe('검색 준비 요청', () => {
             indexStatus: 'COMPLETED', documentVersion: 1, indexErrorCode: null })
         await expect(indexDocument(1)).resolves.toMatchObject({ indexStatus: 'COMPLETED', documentVersion: 1 })
         expect(request).toHaveBeenCalledWith('/documents/1/index', { method: 'POST' })
+    })
+})
+
+describe('문서 버전·공개 범위 요청', () => {
+    beforeEach(() => vi.resetAllMocks())
+    it('수정과 삭제에 현재 버전을 포함한다', async () => {
+        request.mockResolvedValue({ id: 1, filename: 'a.txt', content: '본문' })
+        const file = new File(['새 본문'], 'a.txt')
+        await replaceDocument(1, 2, file)
+        expect(request.mock.calls[0][0]).toBe('/documents/1?expectedVersion=2')
+        expect(request.mock.calls[0][1].method).toBe('PUT')
+        expect(request.mock.calls[0][1].body.get('file')).toBe(file)
+        await deleteDocument(1, 2)
+        expect(request).toHaveBeenLastCalledWith('/documents/1?expectedVersion=2', { method: 'DELETE' })
+    })
+    it('공개 범위 요청에 버전과 부서를 전달한다', async () => {
+        request.mockResolvedValue({ id: 1, filename: 'a.txt', content: '본문' })
+        await changeDocumentAccess(1, 2, { visibility: 'DEPARTMENT', departmentId: '10' })
+        expect(request).toHaveBeenCalledWith('/documents/1/access', { method: 'PATCH', body: {
+            expectedVersion: 2, visibility: 'DEPARTMENT', departmentId: 10,
+        } })
     })
 })

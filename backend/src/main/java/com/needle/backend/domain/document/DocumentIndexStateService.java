@@ -33,6 +33,7 @@ public class DocumentIndexStateService {
             throw new DocumentException(HttpStatus.NOT_FOUND, "DOCUMENT_NOT_FOUND", "문서를 찾을 수 없습니다.");
         }
         Document document = found.get();
+        DocumentPolicy.requireManage(document, actor.get());
         if (document.getIndexStatus() == IndexStatus.COMPLETED) return null;
         Instant now = Instant.now();
         if (document.getIndexStatus() == IndexStatus.PROCESSING && document.getIndexStartedAt() != null

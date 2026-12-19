@@ -32,7 +32,7 @@ describe('실제 라우트의 문서 흐름 (Mock API)', () => {
         await user.click(await screen.findByRole('link', { name: 'guide.txt' }))
         await screen.findByRole('heading', { name: 'guide.txt' })
         expect(screen.getByText('입사 안내')).toBeInTheDocument()
-        expect(uploadDocument).toHaveBeenCalledWith(file)
+        expect(uploadDocument).toHaveBeenCalledWith(file, { visibility: 'DEPARTMENT', departmentId: '' })
         expect(getDocument).toHaveBeenCalledWith('1')
     })
 
