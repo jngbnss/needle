@@ -1,6 +1,7 @@
 package com.needle.backend.global.error;
 
 import com.needle.backend.domain.chat.ChatException;
+import com.needle.backend.domain.document.DocumentException;
 import com.needle.backend.domain.user.AccountPendingException;
 import com.needle.backend.domain.user.DuplicateEmailException;
 import com.needle.backend.domain.user.InvalidDepartmentException;
@@ -24,6 +25,11 @@ import java.util.UUID;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(DocumentException.class)
+    public ResponseEntity<ErrorResponse> handleDocument(DocumentException exception) {
+        return createResponse(exception.getStatus(), exception.getCode(), exception.getMessage());
+    }
 
     @ExceptionHandler(ChatException.class)
     public ResponseEntity<ErrorResponse> handleChat(ChatException exception) {

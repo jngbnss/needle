@@ -5,6 +5,7 @@ import Signup from './pages/Signup.jsx'
 import Login from './pages/Login.jsx'
 import Documents from './pages/Documents.jsx'
 import DocumentUpload from './pages/DocumentUpload.jsx'
+import DocumentDetail from './pages/DocumentDetail.jsx'
 import Chat from './pages/Chat.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import Layout from './components/Layout.jsx'
@@ -27,6 +28,7 @@ function App() {
       >
         <Route path="/" element={<Home />} />
         <Route path="/documents" element={<Documents />} />
+        <Route path="/documents/:id" element={<DocumentDetail />} />
         <Route path="/chat" element={<Chat />} />
         <Route path="/admin/approvals" element={
           <ProtectedRoute allowedRoles={['ADMIN']}><Approvals /></ProtectedRoute>

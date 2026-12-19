@@ -108,6 +108,8 @@ describe('문서함 화면', () => {
             getDocuments.mockResolvedValue(DOCUMENTS)
             renderDocuments({ uploadedName: 'guide.txt' })
 
+            // 목록 조회가 끝난 뒤 검사해, 테스트 종료 후 상태 변경(act 경고)을 막는다.
+            await screen.findByRole('link', { name: 'guide.txt' })
             expect(screen.getByText("'guide.txt' 문서를 등록했습니다.")).toBeInTheDocument()
         })
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { getDocuments, uploadDocument, toDocument } from './documents.js'
+import { getDocuments, getDocument, uploadDocument, toDocument } from './documents.js'
 import { request } from './client.js'
 
 vi.mock('./client.js', () => ({ request: vi.fn() }))
@@ -63,6 +63,22 @@ describe('getDocuments', () => {
         request.mockRejectedValue(error)
 
         await expect(getDocuments()).rejects.toBe(error)
+    })
+})
+
+describe('getDocument', () => {
+    beforeEach(() => vi.resetAllMocks())
+
+    it('문서 번호로 상세 내용을 조회한다', async () => {
+        request.mockResolvedValue({ id: 1, filename: 'guide.txt', content: '입사 안내' })
+        await expect(getDocument(1)).resolves.toMatchObject({ id: 1, name: 'guide.txt', content: '입사 안내' })
+        expect(request).toHaveBeenCalledWith('/documents/1')
+    })
+
+    it('없는 문서 오류는 화면으로 전달한다', async () => {
+        const error = Object.assign(new Error('문서를 찾을 수 없습니다.'), { status: 404 })
+        request.mockRejectedValue(error)
+        await expect(getDocument(99)).rejects.toBe(error)
     })
 })
 
