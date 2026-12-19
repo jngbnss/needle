@@ -6,6 +6,7 @@ import DocumentDetail from './DocumentDetail.jsx'
 import { getDocument } from '../api/documents.js'
 
 vi.mock('../api/documents.js', () => ({ getDocument: vi.fn() }))
+vi.mock('../contexts/AuthContext.jsx', () => ({ useAuth: () => ({ user: { role: 'EMPLOYEE' } }) }))
 beforeEach(() => vi.resetAllMocks())
 
 function renderDetail() {

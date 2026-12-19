@@ -50,7 +50,8 @@ public class DocumentFileValidator {
             if (content.startsWith("\uFEFF")) {
                 content = content.substring(1);
             }
-            if (content.isBlank()) {
+            // 기존 content.isBlank()는 NBSP 등 AI가 공백으로 취급하는 문자를 놓쳤다.
+            if (isBlankContent(content)) {
                 throw invalidFile("내용이 있는 파일을 선택해주세요.");
             }
             if (content.indexOf('\0') >= 0) {
@@ -67,6 +68,17 @@ public class DocumentFileValidator {
 
     private DocumentException invalidFile(String message) {
         return new DocumentException(HttpStatus.BAD_REQUEST, "INVALID_DOCUMENT_FILE", message);
+    }
+
+    private boolean isBlankContent(String content) {
+        for (int offset = 0; offset < content.length();) {
+            int point = content.codePointAt(offset);
+            if (!Character.isWhitespace(point) && !Character.isSpaceChar(point) && point != 0x85) {
+                return false;
+            }
+            offset += Character.charCount(point);
+        }
+        return true;
     }
 
     private DocumentException tooLarge() {

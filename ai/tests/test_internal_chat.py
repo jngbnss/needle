@@ -187,8 +187,12 @@ class InternalChatTests(unittest.TestCase):
         schema = self.client.get('/openapi.json').json()
         operation = schema['paths'][PATH]['post']
         request = operation['requestBody']['content']['application/json']['schema']
-        self.assertEqual(set(request['required']), set(PAYLOAD))
-        self.assertFalse(request['additionalProperties'])
+        # 샘플 계약을 유지하면서 업로드 문서 계약이 별도 분기로 추가됐다.
+        sample, uploaded = request['oneOf']
+        self.assertEqual(set(sample['required']), set(PAYLOAD))
+        self.assertFalse(sample['additionalProperties'])
+        self.assertEqual(set(uploaded['required']), set(PAYLOAD) | {'allowedDocuments'})
+        self.assertFalse(uploaded['additionalProperties'])
         self.assertEqual(operation['security'], [{'AIServiceToken': []}])
         self.assertEqual(schema['components']['securitySchemes']['AIServiceToken']['name'], 'X-AI-Service-Token')
         self.assertIn('401', operation['responses'])

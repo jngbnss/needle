@@ -68,7 +68,7 @@ public class AiChatClient {
                     .retrieve()
                     .body(ChatResponse.class);
 
-            if (!isValidResponse(response, request.requestId())) {
+            if (!isValidResponse(response, request)) {
                 throw new ChatException(HttpStatus.BAD_GATEWAY, "INVALID_AI_RESPONSE",
                         "AI 답변을 정상적으로 받지 못했습니다.", request.requestId());
             }
@@ -88,10 +88,10 @@ public class AiChatClient {
         }
     }
 
-    private boolean isValidResponse(ChatResponse response, String requestId) {
-        if (response == null || !requestId.equals(response.requestId())
+    private boolean isValidResponse(ChatResponse response, AiChatRequest request) {
+        if (response == null || !request.requestId().equals(response.requestId())
                 || response.answer() == null || response.answer().isBlank()
-                || response.sources() == null) {
+                || response.sources() == null || response.sources().size() > 5) {
             return false;
         }
         for (ChatSource source : response.sources()) {
@@ -101,6 +101,17 @@ public class AiChatClient {
                     || source.chunkText() == null || source.chunkText().isBlank()
                     || source.sourceLocation() == null || source.sourceLocation().isBlank()) {
                 return false;
+            }
+            if (request.allowedDocuments() != null) {
+                boolean allowed = false;
+                for (var reference : request.allowedDocuments()) {
+                    if (reference.documentId().equals(source.documentId())
+                            && reference.documentVersion() == source.documentVersion()) {
+                        allowed = true;
+                        break;
+                    }
+                }
+                if (!allowed) return false;
             }
         }
         return true;

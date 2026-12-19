@@ -16,6 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DocumentController {
     private final DocumentService documentService;
+    private final DocumentIndexService indexService;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -24,7 +25,21 @@ public class DocumentController {
         if (sessionUser == null) {
             throw new DocumentException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "다시 로그인해주세요.");
         }
-        return documentService.upload(file, sessionUser.id());
+        DocumentResponse saved = documentService.upload(file, sessionUser.id());
+        try {
+            return indexService.index(saved.id(), sessionUser.id());
+        } catch (DocumentException exception) {
+            // 업로드는 이미 별도 트랜잭션에서 저장됐다. AI 실패로 문서를 삭제하지 않는다.
+            return documentService.findById(saved.id());
+        }
+    }
+
+    @PostMapping("/{id}/index")
+    public DocumentResponse index(@PathVariable Long id, @AuthenticationPrincipal SessionUser sessionUser) {
+        if (sessionUser == null) {
+            throw new DocumentException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "다시 로그인해주세요.");
+        }
+        return indexService.index(id, sessionUser.id());
     }
 
     @GetMapping

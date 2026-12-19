@@ -9,7 +9,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
 
-from app.dev_chat import ChatError, error_response, read_json, validate_question
+from app.dev_chat import ChatError, error_response, read_json, validate_question, DevChatService
 
 
 PATH = "/api/v1/chat"
@@ -54,6 +54,22 @@ REQUEST_SCHEMA = {
     },
 }
 
+UPLOADED_REQUEST_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "required": REQUEST_SCHEMA["required"] + ["allowedDocuments"],
+    "properties": {
+        **REQUEST_SCHEMA["properties"],
+        "allowedScopes": {"type": "array", "minItems": 1, "maxItems": 1,
+                          "items": {"const": "UPLOADED"}},
+        "allowedDocuments": {"type": "array", "maxItems": 256, "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["documentId", "documentVersion"],
+            "properties": {"documentId": {"type": "integer", "minimum": 1},
+                           "documentVersion": {"type": "integer", "minimum": 1}},
+        }},
+    },
+}
+
 
 def validate_payload(data):
     if type(data) is not dict or set(data) != set(REQUEST_SCHEMA["required"]):
@@ -89,14 +105,23 @@ def install_internal_chat(app):
     if not 32 <= len(token) <= 256 or any(not 33 <= ord(c) <= 126 for c in token):
         raise ValueError('AI_SERVICE_TOKEN은 공백 없이 ASCII 32~256자로 설정하세요.')
     service = getattr(app.state, 'dev_chat', None)
-    if service is None:
+    uploaded_service = None
+    uploaded_flag = os.getenv('ENABLE_UPLOADED_CHAT', 'false').lower()
+    if uploaded_flag not in ('true', 'false'):
+        raise ValueError('ENABLE_UPLOADED_CHAT는 true 또는 false여야 합니다.')
+    if uploaded_flag == 'true':
+        from app.internal_index import index_database_url
+        uploaded_service = DevChatService(index_database_url(), getattr(app.state, 'model_runtime', None))
+        app.state.uploaded_chat = uploaded_service
+    if service is None and uploaded_service is None:
         raise ValueError('현재 내부 API는 ENABLE_DEV_CHAT와 가상 문서 전용 DB가 필요합니다.')
 
     @app.post(PATH, response_model=ChatReply, tags=['sample-chat'],
-              summary='샘플 공개 문서용 내부 채팅 API',
-              description='Spring 연결 개발용입니다. 가상 문서 DB와 PUBLIC만 허용합니다. 실문서 권한 검색은 미구현입니다.',
+              summary='백엔드 전용 문서 채팅 API',
+              description='PUBLIC은 샘플 DB, UPLOADED는 업로드 전용 DB의 명시된 문서·버전만 검색합니다. 부서별 ACL은 후속 범위입니다.',
               responses={code: {'model': ChatFailure} for code in (400, 401, 403, 413, 415, 429, 500, 502, 503, 504)},
-              openapi_extra={'requestBody': {'required': True, 'content': {'application/json': {'schema': REQUEST_SCHEMA}}},
+              openapi_extra={'requestBody': {'required': True, 'content': {'application/json': {
+                  'schema': {'oneOf': [REQUEST_SCHEMA, UPLOADED_REQUEST_SCHEMA]}}}},
                              'security': [{'AIServiceToken': []}]})
     async def chat(request: Request):
         request_id = str(uuid4())
@@ -105,11 +130,23 @@ def install_internal_chat(app):
             supplied = request.headers.get('X-AI-Service-Token', '')
             if not hmac.compare_digest(supplied.encode('utf-8'), token.encode('ascii')):
                 raise ChatError(401, 'UNAUTHENTICATED', '내부 서비스 인증에 실패했습니다.')
-            async with asyncio.timeout(service.deadline):
+            read_deadline = service.deadline if service is not None else uploaded_service.deadline
+            async with asyncio.timeout(read_deadline):
                 data = await read_json(request, max_body=32 * 1024)
                 if type(data) is dict and type(data.get('requestId')) is str and REQUEST_ID.fullmatch(data['requestId']):
                     request_id = data['requestId']
-                question = validate_payload(data)
+                if type(data) is dict and data.get('allowedScopes') == ['UPLOADED']:
+                    if uploaded_service is None:
+                        raise ChatError(503, 'NOT_READY', '업로드 문서 검색이 준비되지 않았습니다.')
+                    question, references = validate_uploaded_payload(data)
+                else:
+                    if service is None:
+                        raise ChatError(503, 'NOT_READY', '샘플 문서 검색이 준비되지 않았습니다.')
+                    question = validate_payload(data)
+                    references = None
+            if references is not None:
+                return await uploaded_service.respond(request, question=question, request_id=request_id,
+                                                      started=started, allowed_documents=references)
             return await service.respond(request, question=question, request_id=request_id, started=started)
         except ChatError as error:
             return error_response(error, request_id)
@@ -129,3 +166,25 @@ def install_internal_chat(app):
         return schema
 
     app.openapi = openapi
+
+
+def validate_uploaded_payload(data):
+    required = set(REQUEST_SCHEMA['required']) | {'allowedDocuments'}
+    if set(data) != required or type(data['requestId']) is not str or not REQUEST_ID.fullmatch(data['requestId']):
+        raise ChatError(400, 'INVALID_REQUEST', '업로드 문서 검색 요청 형식을 확인해주세요.')
+    question = validate_question(data['question'])
+    if type(data['conversationHistory']) is not list or data['conversationHistory']:
+        raise ChatError(400, 'INVALID_REQUEST', '이전 대화는 아직 지원하지 않습니다.')
+    references = data['allowedDocuments']
+    if type(references) is not list or len(references) > 256:
+        raise ChatError(400, 'INVALID_REQUEST', '검색 대상 문서 목록을 확인해주세요.')
+    seen = set()
+    for reference in references:
+        if type(reference) is not dict or set(reference) != {'documentId', 'documentVersion'}:
+            raise ChatError(400, 'INVALID_REQUEST', '검색 대상 문서 형식을 확인해주세요.')
+        key = (reference['documentId'], reference['documentVersion'])
+        if (type(key[0]) is not int or not 1 <= key[0] <= 9223372036854775807
+                or type(key[1]) is not int or not 1 <= key[1] <= 2147483647 or key in seen):
+            raise ChatError(400, 'INVALID_REQUEST', '문서 번호와 버전을 확인해주세요.')
+        seen.add(key)
+    return question, references

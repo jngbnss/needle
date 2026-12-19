@@ -9,6 +9,7 @@ from app.database import check_database_connection
 from app.dev_chat import install_dev_chat
 from app.model_runtime import configured_runtime
 from app.internal_chat import install_internal_chat
+from app.internal_index import install_internal_index
 from app.services.ollama import OllamaClient
 
 
@@ -43,6 +44,7 @@ def create_app(*, warm_models=None) -> FastAPI:
     ollama_client = OllamaClient.from_environment()
     install_dev_chat(app)
     install_internal_chat(app)
+    install_internal_index(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:

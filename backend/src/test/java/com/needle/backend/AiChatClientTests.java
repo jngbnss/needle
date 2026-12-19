@@ -4,6 +4,7 @@ import com.needle.backend.domain.chat.AiChatClient;
 import com.needle.backend.domain.chat.ChatException;
 import com.needle.backend.domain.chat.dto.AiChatRequest;
 import com.needle.backend.domain.chat.dto.ChatResponse;
+import com.needle.backend.domain.document.dto.DocumentSearchReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,6 +89,17 @@ class AiChatClientTests {
                 {"requestId":"request-1","answer":"근거를 찾지 못했습니다.","sources":[]}
                 """, MediaType.APPLICATION_JSON));
         assertTrue(client.ask(request).sources().isEmpty());
+    }
+
+    @Test
+    void uploadedModeRejectsSourcesOutsideBackendSelectedVersions() {
+        expectRequest().andRespond(withSuccess(REPLY, MediaType.APPLICATION_JSON));
+        AiChatRequest restricted = new AiChatRequest("질문", List.of("UPLOADED"), List.of(), REQUEST_ID,
+                List.of(new DocumentSearchReference(1L, 1)));
+        ChatException error = assertThrows(ChatException.class, new Executable() {
+            @Override public void execute() { client.ask(restricted); }
+        });
+        assertEquals("INVALID_AI_RESPONSE", error.getCode());
     }
 
     @ParameterizedTest

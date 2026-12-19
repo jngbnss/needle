@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { getDocuments, getDocument, uploadDocument, toDocument } from './documents.js'
+import { getDocuments, getDocument, uploadDocument, indexDocument, toDocument } from './documents.js'
 import { request } from './client.js'
 
 vi.mock('./client.js', () => ({ request: vi.fn() }))
@@ -106,5 +106,15 @@ describe('uploadDocument', () => {
         request.mockRejectedValue(error)
 
         await expect(uploadDocument(new File(['a'], 'a.txt'))).rejects.toBe(error)
+    })
+})
+
+describe('검색 준비 요청', () => {
+    beforeEach(() => vi.resetAllMocks())
+    it('POST로 재시도하고 처리 상태·버전을 화면에 전달한다', async () => {
+        request.mockResolvedValue({ id: 1, filename: 'guide.txt', content: '본문',
+            indexStatus: 'COMPLETED', documentVersion: 1, indexErrorCode: null })
+        await expect(indexDocument(1)).resolves.toMatchObject({ indexStatus: 'COMPLETED', documentVersion: 1 })
+        expect(request).toHaveBeenCalledWith('/documents/1/index', { method: 'POST' })
     })
 })

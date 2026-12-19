@@ -59,7 +59,7 @@ class DocumentFileValidatorTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", " \r\n\t", "\uFEFF", "a\0b"})
+    @ValueSource(strings = {"", " \r\n\t", "\uFEFF", "a\0b", "\u00A0\u0085\u202F"})
     void emptyOrUnstorableContentIsRejected(String content) {
         assertEquals(HttpStatus.BAD_REQUEST, invalid(file("guide.txt", content)).getStatus());
     }

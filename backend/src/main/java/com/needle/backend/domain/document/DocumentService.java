@@ -38,13 +38,13 @@ public class DocumentService {
         ValidatedDocument validated = fileValidator.validate(file);
         Document document = new Document(validated.filename(), validated.content(), user);
         documentRepository.save(document);
-        return new DocumentResponse(document.getId(), document.getFilename(), document.getContent());
+        return DocumentResponse.from(document);
     }
 
     public List<DocumentResponse> findAll() {
         List<DocumentResponse> responses = new ArrayList<>();
         for (Document document : documentRepository.findAll()) {
-            responses.add(new DocumentResponse(document.getId(), document.getFilename(), document.getContent()));
+            responses.add(DocumentResponse.from(document));
         }
         return responses;
     }
@@ -55,6 +55,6 @@ public class DocumentService {
             throw new DocumentException(HttpStatus.NOT_FOUND, "DOCUMENT_NOT_FOUND", "문서를 찾을 수 없습니다.");
         }
         Document document = result.get();
-        return new DocumentResponse(document.getId(), document.getFilename(), document.getContent());
+        return DocumentResponse.from(document);
     }
 }

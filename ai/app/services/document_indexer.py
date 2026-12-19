@@ -137,3 +137,15 @@ async def index_text_document(
         database_url,
         indexed_chunks,
     )
+
+
+# 기존 파일 경로 방식은 유지하고, 업로드 본문은 중복 방지 저장 경로를 사용한다.
+async def index_document_content(
+    text: str, filename: str, document_id: int, version: int,
+    database_url: str, embedding_client: EmbeddingClient, runtime=None,
+) -> int:
+    from app.services.uploaded_indexer import index_uploaded_document
+    if document_id < 1 or version < 1:
+        raise ValueError("문서 ID와 버전은 1 이상이어야 합니다.")
+    return await index_uploaded_document(text, filename, document_id, version,
+                                         database_url, embedding_client, runtime)
