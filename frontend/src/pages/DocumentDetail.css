@@ -1,0 +1,13 @@
+.document-detail {
+    min-width: 0;
+}
+
+.document-detail h1 {
+    overflow-wrap: anywhere;
+}
+
+.document-detail-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+}

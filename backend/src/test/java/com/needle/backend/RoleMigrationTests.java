@@ -39,7 +39,8 @@ class RoleMigrationTests {
                 }
 
                 var flyway = Flyway.configure().dataSource(testUrl, user, password)
-                        .defaultSchema("backend").schemas("backend").load();
+                        // 역할 변환 테스트는 V3까지만 실행해 후속 마이그레이션과 분리한다.
+                        .defaultSchema("backend").schemas("backend").target("3").load();
                 assertEquals(1, flyway.migrate().migrationsExecuted);
                 assertEquals(0, flyway.migrate().migrationsExecuted);
 

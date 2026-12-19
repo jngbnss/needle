@@ -21,6 +21,11 @@ export async function getDocuments() {
     return data.map(toDocument)
 }
 
+export async function getDocument(id) {
+    const data = await request(`/documents/${encodeURIComponent(id)}`)
+    return toDocument(data)
+}
+
 export async function uploadDocument(file) {
     const formData = new FormData()
     formData.append('file', file)

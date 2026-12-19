@@ -77,7 +77,9 @@ function Documents () {
                     <ul className="documents-list">
                         {documents.map((document) => (
                             <li key={document.id}>
-                                <p className="documents-name">{document.name}</p>
+                                <p className="documents-name">
+                                    <Link to={`/documents/${document.id}`}>{document.name}</Link>
+                                </p>
                                 <p className="documents-preview">{document.preview}</p>
                             </li>
                         ))}
