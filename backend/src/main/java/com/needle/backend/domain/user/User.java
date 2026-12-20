@@ -46,6 +46,8 @@ public class User {
     @Column(nullable = false, length = 20)
     private AccountStatus status;
 
+    public void changeRole(Role role) { this.role = role; }
+
     public void approve() {
         this.status = AccountStatus.ACTIVE;
     }

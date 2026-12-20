@@ -19,7 +19,7 @@ class UploadedIndexDatabaseTests(unittest.IsolatedAsyncioTestCase):
             raise ValueError("needle_documents_test_ 전용 DB만 허용합니다.")
         self.db = await psycopg.AsyncConnection.connect(self.url, autocommit=True)
         self.addAsyncCleanup(self.db.close)
-        await self.db.execute("TRUNCATE ai.document_chunks, ai.document_index_jobs RESTART IDENTITY")
+        await self.db.execute("TRUNCATE ai.document_chunks, ai.document_index_jobs, ai.document_tombstones RESTART IDENTITY")
         self.embedding = Mock()
         self.embedding.model = "test-model"
         self.embedding.embed = AsyncMock(return_value=[0.25] * 1024)
@@ -60,3 +60,20 @@ class UploadedIndexDatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["document_version"], 2)
         self.assertEqual(rows[0]["chunk_text"], "최신 본문")
+
+    async def test_purge_removes_all_versions_and_blocks_late_indexing(self):
+        from app.services.uploaded_indexer import purge_uploaded_document, DocumentPurged
+        await self.index(version=1)
+        await self.index(version=2)
+        await purge_uploaded_document(1,self.url)
+        await purge_uploaded_document(1,self.url)
+        for table in ("ai.document_chunks","ai.document_index_jobs"):
+            cursor=await self.db.execute("SELECT count(*) FROM "+table+" WHERE document_id=1")
+            self.assertEqual((await cursor.fetchone())[0],0)
+        with self.assertRaises(DocumentPurged): await self.index(version=3)
+
+    async def test_irrelevant_chunks_are_filtered_before_generation(self):
+        await self.index()
+        self.embedding.embed.return_value=[-0.25]*1024
+        rows=await search_uploaded_documents("무관한 질문",self.url,self.embedding,[{"documentId":1,"documentVersion":1}])
+        self.assertEqual(rows,[])

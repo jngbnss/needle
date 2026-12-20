@@ -130,6 +130,25 @@ class AdminApprovalTests {
         verifyNoInteractions(adminUserService);
     }
 
+    @Test
+    void roleChangesRequireAdminCsrfAndValidBody() throws Exception {
+        currentRole(Role.EMPLOYEE);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/admin/users/9/role")
+            .session(session(Role.EMPLOYEE)).with(csrf()).contentType("application/json").content("{\"role\":\"MANAGER\"}"))
+            .andExpect(status().isForbidden());
+        currentRole(Role.ADMIN);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/admin/users/9/role")
+            .session(session(Role.ADMIN)).contentType("application/json").content("{\"role\":\"MANAGER\"}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/admin/users/9/role")
+            .session(session(Role.ADMIN)).with(csrf()).contentType("application/json").content("{}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/admin/users/9/role")
+            .session(session(Role.ADMIN)).with(csrf()).contentType("application/json").content("{\"role\":\"MANAGER\"}"))
+            .andExpect(status().isOk());
+        verify(adminUserService).changeRole(7L,9L,Role.MANAGER);
+    }
+
     private MockHttpSession session(Role role) {
         MockHttpSession session = new MockHttpSession();
         SecurityContext context = SecurityContextHolder.createEmptyContext();

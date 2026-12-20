@@ -21,6 +21,7 @@ services:
   ai-server:
     environment:
       ENABLE_DOCUMENT_INDEXING: "true"
+      AI_MAX_COSINE_DISTANCE: ${AI_MAX_COSINE_DISTANCE:-0.5}
       DOCUMENT_INDEX_DATABASE_URL: "dbname=needle_documents_uploads"
       ENABLE_UPLOADED_CHAT: "true"
       ENABLE_INTERNAL_CHAT: "true"

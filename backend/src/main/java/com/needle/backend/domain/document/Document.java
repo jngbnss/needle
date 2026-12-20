@@ -24,6 +24,11 @@ public class Document {
     @Column(nullable = false, columnDefinition = "text")
     private String content;
 
+    @Column(name="original_file",columnDefinition="bytea")
+    private byte[] originalFile;
+
+    public void setOriginalFile(byte[] originalFile) { this.originalFile=originalFile.clone(); }
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "uploaded_by", nullable = false)
     private User uploadedBy;
@@ -93,6 +98,12 @@ public class Document {
         indexAttempt = null;
         indexStartedAt = null;
         indexErrorCode = null;
+    }
+
+    public void markPending() {
+        if(indexStatus!=IndexStatus.PROCESSING && indexStatus!=IndexStatus.COMPLETED) {
+            indexStatus=IndexStatus.PENDING; indexErrorCode=null;
+        }
     }
 
     public void startIndexing(String attempt, Instant startedAt) {

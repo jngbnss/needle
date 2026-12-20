@@ -1,5 +1,8 @@
 package com.needle.backend.domain.document;
 
+import com.needle.backend.domain.document.dto.VersionSummary;
+import com.needle.backend.global.PageResponse;
+
 import com.needle.backend.domain.document.dto.*;
 import com.needle.backend.domain.department.Department;
 import com.needle.backend.domain.department.DepartmentRepository;
@@ -38,8 +41,20 @@ public class DocumentService {
         ValidatedDocument validated = fileValidator.validate(file);
         Document document = new Document(validated.filename(), validated.content(), user);
         document.setInitialScope(selected, scope);
+        document.setOriginalFile(validated.originalFile());
         documentRepository.save(document);
+        documentRepository.snapshot(document);
+        documentRepository.enqueue(document,"INDEX");
         return DocumentResponse.from(document, true);
+    }
+
+    public PageResponse<DocumentListItem> page(Long userId,int page,int size,String q) {
+        User user=actor(userId);
+        return documentRepository.page(user.getRole()==Role.ADMIN,user.getRole()==Role.MANAGER,DocumentPolicy.departmentId(user),page,size,q);
+    }
+    public List<DocumentSearchReference> searchPage(Long userId,long after) {
+        User user=actor(userId);
+        return documentRepository.searchPage(user.getRole()==Role.ADMIN,DocumentPolicy.departmentId(user),after);
     }
 
     public List<DocumentResponse> findAll(Long userId) {
@@ -74,7 +89,11 @@ public class DocumentService {
         DocumentPolicy.requireManage(document, user);
         requireVersion(document, expectedVersion);
         ValidatedDocument validated = fileValidator.validate(file);
+        documentRepository.snapshot(document);
         document.revise(validated.filename(), validated.content(), document.getVisibility(), document.getDepartmentId());
+        document.setOriginalFile(validated.originalFile());
+        documentRepository.snapshot(document);
+        documentRepository.enqueue(document,"INDEX");
         return DocumentResponse.from(document, true);
     }
 
@@ -85,7 +104,10 @@ public class DocumentService {
         DocumentPolicy.requireManage(document, user);
         requireVersion(document, request.expectedVersion());
         Long scope = validateScope(user, request.visibility(), request.departmentId());
+        documentRepository.snapshot(document);
         document.revise(document.getFilename(), document.getContent(), request.visibility(), scope);
+        documentRepository.snapshot(document);
+        documentRepository.enqueue(document,"INDEX");
         return DocumentResponse.from(document, true);
     }
 
@@ -95,7 +117,61 @@ public class DocumentService {
         Document document = find(id, true);
         DocumentPolicy.requireManage(document, user);
         requireVersion(document, expectedVersion);
+        documentRepository.snapshot(document);
         document.softDelete();
+    }
+
+    @Transactional
+    public DocumentResponse requestIndex(Long id,Long userId) {
+        User user=actor(userId); Document d=find(id,true); DocumentPolicy.requireManage(d,user);
+        if(d.getIndexStatus()!=IndexStatus.COMPLETED) { documentRepository.enqueue(d,"INDEX"); d.markPending(); }
+        return DocumentResponse.from(d,true);
+    }
+    public List<VersionSummary> history(Long id,Long userId,int page,int size) {
+        User user=actor(userId); DocumentPolicy.requireRead(find(id,false),user);
+        List<VersionSummary> result=new ArrayList<>();
+        for(Object[] row:documentRepository.versions(id,page,size)) {
+            if(canReadVersion(row,user)) result.add(new VersionSummary(((Number)row[0]).intValue(),(String)row[1]));
+        }
+        return result;
+    }
+    private boolean canReadVersion(Object[] row,User user) {
+        return user.getRole()==Role.ADMIN || "COMPANY".equals(row[2]) || row[3]!=null && ((Number)row[3]).longValue()==java.util.Objects.requireNonNullElse(DocumentPolicy.departmentId(user),-1L);
+    }
+    @Transactional
+    public DocumentResponse restore(Long id,Long userId,int version,int expectedVersion) {
+        User user=actor(userId); Document d=find(id,true); DocumentPolicy.requireManage(d,user); requireVersion(d,expectedVersion);
+        Object[] row=documentRepository.version(id,version);
+        if(row==null || !canReadVersion(row,user)) throw new DocumentException(HttpStatus.NOT_FOUND,"VERSION_NOT_FOUND","버전을 찾을 수 없습니다.");
+        documentRepository.snapshot(d);
+        // 과거 본문을 복원하되 현재의 공개 범위는 유지한다.
+        d.revise((String)row[1],(String)row[4],d.getVisibility(),d.getDepartmentId());
+        d.setOriginalFile(row.length>5 && row[5]!=null?(byte[])row[5]:((String)row[4]).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        documentRepository.snapshot(d); documentRepository.enqueue(d,"INDEX");
+        return DocumentResponse.from(d,true);
+    }
+    public record OriginalFile(String filename,byte[] bytes) {}
+    public OriginalFile original(Long id,Long userId,int version) {
+        User user=actor(userId); DocumentPolicy.requireRead(find(id,false),user);
+        Object[] row=documentRepository.version(id,version);
+        if(row==null || !canReadVersion(row,user)) throw new DocumentException(HttpStatus.NOT_FOUND,"VERSION_NOT_FOUND","버전을 찾을 수 없습니다.");
+        byte[] bytes=row.length>5 && row[5]!=null?(byte[])row[5]:((String)row[4]).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return new OriginalFile((String)row[1],bytes);
+    }
+
+    public java.util.Map<String,Object> purgeStatus(Long id,Long userId) {
+        if(actor(userId).getRole()!=Role.ADMIN) throw new DocumentException(HttpStatus.FORBIDDEN,"ADMIN_REQUIRED","관리자만 확인할 수 있습니다.");
+        return documentRepository.purgeStatus(id);
+    }
+    @Transactional
+    public void purge(Long id,Long userId,int expectedVersion) {
+        User user=actor(userId);
+        if(user.getRole()!=Role.ADMIN) throw new DocumentException(HttpStatus.FORBIDDEN,"ADMIN_REQUIRED","관리자만 영구 삭제할 수 있습니다.");
+        Optional<Document> found=documentRepository.findByIdForUpdate(id);
+        if(found.isEmpty()) throw new DocumentException(HttpStatus.NOT_FOUND,"DOCUMENT_NOT_FOUND","문서를 찾을 수 없습니다.");
+        Document d=found.get(); requireVersion(d,expectedVersion);
+        if(d.getDeletedAt()==null) throw new DocumentException(HttpStatus.CONFLICT,"DELETE_FIRST","먼저 문서를 삭제해주세요.");
+        documentRepository.enqueue(d,"PURGE");
     }
 
     private User actor(Long id) {

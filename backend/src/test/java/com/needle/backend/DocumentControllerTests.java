@@ -62,9 +62,9 @@ class DocumentControllerTests {
         mvc.perform(multipart("/api/documents").file(file()).session(session).with(csrf()))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(documentService);
-        when(documentService.findAll(7L)).thenReturn(List.of());
+        when(documentService.page(7L,0,20,"")).thenReturn(new com.needle.backend.global.PageResponse<>(List.of(),0,20,0));
         mvc.perform(get("/api/documents").session(session))
-                .andExpect(status().isOk()).andExpect(content().json("[]"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
     }
 
     @Test
@@ -110,10 +110,10 @@ class DocumentControllerTests {
     void listAndDetailReturnFrontendContract() throws Exception {
         MockHttpSession session = session(Role.EMPLOYEE);
         DocumentResponse response = new DocumentResponse(1L, "guide.txt", "전체 본문");
-        when(documentService.findAll(7L)).thenReturn(List.of(response));
+        when(documentService.page(7L,0,20,"")).thenReturn(new com.needle.backend.global.PageResponse<>(List.of(new com.needle.backend.domain.document.dto.DocumentListItem(1L,"guide.txt","미리보기",1,IndexStatus.PENDING,null,DocumentVisibility.COMPANY,null,false)),0,20,1));
         when(documentService.findById(1L, 7L)).thenReturn(response);
         mvc.perform(get("/api/documents").session(session))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].filename").value("guide.txt"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].filename").value("guide.txt"));
         mvc.perform(get("/api/documents/1").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content").value("전체 본문"));
     }
@@ -151,17 +151,17 @@ class DocumentControllerTests {
         verifyNoInteractions(indexService);
         when(indexService.index(1L, 7L)).thenReturn(new DocumentResponse(1L, "guide.txt", "본문", 1, IndexStatus.COMPLETED, null));
         mvc.perform(post("/api/documents/1/index").session(session(Role.ADMIN)).with(csrf()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.indexStatus").value("COMPLETED"));
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.indexStatus").value("COMPLETED"));
     }
 
     @Test
-    void uploadRemainsCreatedWhenAiFails() throws Exception {
+    void uploadReturnsPendingWithoutWaitingForAi() throws Exception {
         DocumentResponse saved = new DocumentResponse(1L, "guide.txt", "본문");
         when(documentService.upload(any(), eq(7L), isNull(), isNull())).thenReturn(saved);
-        when(indexService.index(1L, 7L)).thenThrow(new DocumentException(HttpStatus.SERVICE_UNAVAILABLE, "INDEX_UNAVAILABLE", "실패"));
-        when(documentService.findById(1L, 7L)).thenReturn(new DocumentResponse(1L, "guide.txt", "본문", 1, IndexStatus.FAILED, "INDEX_UNAVAILABLE"));
+
         mvc.perform(multipart("/api/documents").file(file()).session(session(Role.ADMIN)).with(csrf()))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.indexStatus").value("FAILED"));
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.indexStatus").value("PENDING"));
+        verifyNoInteractions(indexService);
     }
 
     @Test

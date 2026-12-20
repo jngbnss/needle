@@ -18,3 +18,8 @@ CREATE TABLE IF NOT EXISTS ai.document_index_jobs (
     completed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (document_id, document_version)
 );
+
+-- Minimal deletion marker; retains no original text or embedding.
+CREATE TABLE IF NOT EXISTS ai.document_tombstones (
+ document_id bigint PRIMARY KEY, purged_at timestamptz NOT NULL DEFAULT now()
+);

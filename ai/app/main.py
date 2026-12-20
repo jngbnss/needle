@@ -1,3 +1,4 @@
+from app.internal_document_tools import install_document_tools
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from httpx import HTTPError
@@ -45,6 +46,7 @@ def create_app(*, warm_models=None) -> FastAPI:
     install_dev_chat(app)
     install_internal_chat(app)
     install_internal_index(app)
+    install_document_tools(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:

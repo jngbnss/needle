@@ -7,6 +7,9 @@ ai:
   timeout-seconds: ${AI_TIMEOUT_SECONDS:870}
 
 app:
+  document-worker:
+    enabled: ${DOCUMENT_WORKER_ENABLED:true}
+    delay-ms: ${DOCUMENT_WORKER_DELAY_MS:3000}
   bootstrap-admin:
     enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}
 
