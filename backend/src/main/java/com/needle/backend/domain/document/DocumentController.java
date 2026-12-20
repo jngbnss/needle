@@ -1,5 +1,9 @@
 package com.needle.backend.domain.document;
 
+import com.needle.backend.domain.document.dto.DocumentListItem;
+import com.needle.backend.domain.document.dto.VersionSummary;
+import com.needle.backend.global.PageResponse;
+
 import com.needle.backend.domain.document.dto.DocumentResponse;
 import com.needle.backend.domain.document.dto.DocumentAccessRequest;
 import jakarta.validation.Valid;
@@ -30,14 +34,10 @@ public class DocumentController {
             throw new DocumentException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "다시 로그인해주세요.");
         }
         DocumentResponse saved = documentService.upload(file, sessionUser.id(), visibility, departmentId);
-        try {
-            return indexService.index(saved.id(), sessionUser.id());
-        } catch (DocumentException exception) {
-            // 업로드는 이미 별도 트랜잭션에서 저장됐다. AI 실패로 문서를 삭제하지 않는다.
-            return documentService.findById(saved.id(), sessionUser.id());
-        }
+        return saved;
     }
 
+    @ResponseStatus(HttpStatus.ACCEPTED)
     @PostMapping("/{id}/index")
     public DocumentResponse index(@PathVariable Long id, @AuthenticationPrincipal SessionUser sessionUser) {
         if (sessionUser == null) {
@@ -47,8 +47,10 @@ public class DocumentController {
     }
 
     @GetMapping
-    public List<DocumentResponse> findAll(@AuthenticationPrincipal SessionUser sessionUser) {
-        return documentService.findAll(sessionUser.id());
+    public PageResponse<DocumentListItem> findAll(
+            @AuthenticationPrincipal SessionUser sessionUser, @RequestParam(defaultValue="0") int page,
+            @RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="") String q) {
+        return documentService.page(sessionUser.id(),page,size,q);
     }
 
     @GetMapping("/{id}")
@@ -59,15 +61,13 @@ public class DocumentController {
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public DocumentResponse replace(@PathVariable Long id, @RequestParam int expectedVersion,
             @RequestPart("file") MultipartFile file, @AuthenticationPrincipal SessionUser sessionUser) {
-        documentService.replace(id, sessionUser.id(), expectedVersion, file);
-        return prepare(id, sessionUser.id());
+        return documentService.replace(id, sessionUser.id(), expectedVersion, file);
     }
 
     @PatchMapping("/{id}/access")
     public DocumentResponse access(@PathVariable Long id, @Valid @RequestBody DocumentAccessRequest request,
             @AuthenticationPrincipal SessionUser sessionUser) {
-        documentService.changeAccess(id, sessionUser.id(), request);
-        return prepare(id, sessionUser.id());
+        return documentService.changeAccess(id, sessionUser.id(), request);
     }
 
     @DeleteMapping("/{id}")
@@ -77,8 +77,22 @@ public class DocumentController {
         documentService.delete(id, sessionUser.id(), expectedVersion);
     }
 
-    private DocumentResponse prepare(Long id, Long userId) {
-        try { return indexService.index(id, userId); }
-        catch (DocumentException exception) { return documentService.findById(id, userId); }
+    @GetMapping("/{id}/versions")
+    public List<VersionSummary> versions(@PathVariable Long id,
+            @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@AuthenticationPrincipal SessionUser user) {
+        return documentService.history(id,user.id(),page,size);
     }
+    @GetMapping("/{id}/versions/{version}/original")
+    public org.springframework.http.ResponseEntity<byte[]> original(@PathVariable Long id,@PathVariable int version,
+            @AuthenticationPrincipal SessionUser user) {
+        DocumentService.OriginalFile file=documentService.original(id,user.id(),version);
+        return org.springframework.http.ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .header("X-Content-Type-Options","nosniff")
+            .header("Content-Disposition",org.springframework.http.ContentDisposition.attachment().filename(file.filename(),java.nio.charset.StandardCharsets.UTF_8).build().toString())
+            .body(file.bytes());
+    }
+    @PostMapping("/{id}/versions/{version}/restore")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public DocumentResponse restore(@PathVariable Long id,@PathVariable int version,@RequestParam int expectedVersion,
+            @AuthenticationPrincipal SessionUser user) { return documentService.restore(id,user.id(),version,expectedVersion); }
 }

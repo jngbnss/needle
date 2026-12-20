@@ -10,6 +10,10 @@ class IndexBusy(Exception):
     pass
 
 
+class DocumentPurged(Exception):
+    pass
+
+
 class IndexContentConflict(Exception):
     pass
 
@@ -26,6 +30,9 @@ async def index_uploaded_document(text, filename, document_id, version, database
             cursor = await db.execute("SELECT pg_try_advisory_xact_lock(%s)", (document_id,))
             if not (await cursor.fetchone())[0]:
                 raise IndexBusy()
+            cursor = await db.execute("SELECT 1 FROM ai.document_tombstones WHERE document_id = %s", (document_id,))
+            if await cursor.fetchone():
+                raise DocumentPurged()
             cursor = await db.execute(
                 "SELECT content_hash, chunk_count FROM ai.document_index_jobs "
                 "WHERE document_id = %s AND document_version = %s", (document_id, version))
@@ -62,3 +69,14 @@ async def index_uploaded_document(text, filename, document_id, version, database
                 "INSERT INTO ai.document_index_jobs (document_id, document_version, content_hash, chunk_count) "
                 "VALUES (%s, %s, %s, %s)", (document_id, version, fingerprint, len(rows)))
             return len(rows)
+
+
+async def purge_uploaded_document(document_id, database_url):
+    async with await psycopg.AsyncConnection.connect(database_url, autocommit=True) as db:
+        async with db.transaction():
+            cursor = await db.execute("SELECT pg_try_advisory_xact_lock(%s)", (document_id,))
+            if not (await cursor.fetchone())[0]:
+                raise IndexBusy()
+            await db.execute("INSERT INTO ai.document_tombstones(document_id) VALUES (%s) ON CONFLICT DO NOTHING", (document_id,))
+            await db.execute("DELETE FROM ai.document_chunks WHERE document_id=%s", (document_id,))
+            await db.execute("DELETE FROM ai.document_index_jobs WHERE document_id=%s", (document_id,))

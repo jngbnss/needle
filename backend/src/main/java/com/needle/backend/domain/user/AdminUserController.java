@@ -1,5 +1,10 @@
 package com.needle.backend.domain.user;
 
+import com.needle.backend.domain.user.dto.AdminMemberResponse;
+import com.needle.backend.domain.user.dto.ChangeRoleRequest;
+import com.needle.backend.domain.user.dto.SessionUser;
+import com.needle.backend.global.PageResponse;
+
 import com.needle.backend.domain.user.dto.PendingUserResponse;
 import com.needle.backend.domain.user.dto.ApproveUserRequest;
 import com.needle.backend.domain.user.dto.CreateDepartmentRequest;
@@ -16,6 +21,18 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AdminUserController {
     private final AdminUserService adminUserService;
+
+    @GetMapping("/users")
+    public PageResponse<AdminMemberResponse> members(
+            @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size,
+            @RequestParam(defaultValue="") String q) { return adminUserService.members(page,size,q); }
+
+    @PatchMapping("/users/{id}/role")
+    public AdminMemberResponse role(@PathVariable Long id,
+            @Valid @RequestBody ChangeRoleRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal SessionUser actor) {
+        return adminUserService.changeRole(actor.id(),id,request.role());
+    }
 
     @GetMapping("/users/pending")
     public List<PendingUserResponse> pending() {

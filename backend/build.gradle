@@ -43,6 +43,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+    systemProperty 'app.document-worker.enabled', 'false'
     testLogging {
         exceptionFormat = 'full'
     }

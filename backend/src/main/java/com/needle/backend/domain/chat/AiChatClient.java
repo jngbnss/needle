@@ -1,5 +1,7 @@
 package com.needle.backend.domain.chat;
 
+import com.needle.backend.domain.document.dto.DocumentSearchReference;
+
 import com.needle.backend.domain.chat.dto.AiChatRequest;
 import com.needle.backend.domain.chat.dto.ChatResponse;
 import com.needle.backend.domain.chat.dto.ChatSource;
@@ -23,6 +25,7 @@ public class AiChatClient {
 
     private final RestClient restClient;
     private final String serviceToken;
+    private final HttpClient httpClient;
 
     public AiChatClient(
             @Value("${ai.base-url:http://127.0.0.1:8000}")
@@ -38,7 +41,7 @@ public class AiChatClient {
     ) {
         this.serviceToken = serviceToken;
 
-        HttpClient httpClient = HttpClient.newBuilder()
+        this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
 
@@ -53,14 +56,45 @@ public class AiChatClient {
                 .build();
     }
 
-    public ChatResponse ask(AiChatRequest request) {
+    public ChatResponse ask(AiChatRequest request) { return askWithClient(request,restClient); }
+
+    public ChatResponse ask(AiChatRequest request,long remainingMillis) {
+        return askWithClient(request,timed(remainingMillis,request.requestId()));
+    }
+    private RestClient timed(long millis,String requestId) {
+        if(millis<=0) throw convertHttpError(504,requestId);
+        JdkClientHttpRequestFactory factory=new JdkClientHttpRequestFactory(httpClient);
+        factory.setReadTimeout(Duration.ofMillis(millis));
+        return restClient.mutate().requestFactory(factory).build();
+    }
+    public record Candidate(Long documentId,int documentVersion,Double distance) {}
+    public record SearchResult(String requestId,java.util.List<Candidate> candidates) {}
+    public java.util.List<Candidate> search(String question,java.util.List<DocumentSearchReference> refs,String requestId,long remainingMillis) {
+        if(!serviceToken.matches("[!-~]{32,256}")) throw convertHttpError(503,requestId);
+        try {
+            SearchResult result=timed(remainingMillis,requestId).post().uri("/api/v1/documents/search")
+                .header("X-AI-Service-Token",serviceToken).contentType(MediaType.APPLICATION_JSON)
+                .body(java.util.Map.of("question",question,"allowedDocuments",refs,"requestId",requestId))
+                .retrieve().body(SearchResult.class);
+            if(result==null || !requestId.equals(result.requestId()) || result.candidates()==null || result.candidates().size()>5) throw convertHttpError(502,requestId);
+            for(Candidate c:result.candidates()) {
+                if(c==null || c.documentId()==null || c.distance()==null || !Double.isFinite(c.distance()) || c.distance()<0 || c.distance()>2
+                   || !refs.contains(new DocumentSearchReference(c.documentId(),c.documentVersion()))) throw convertHttpError(502,requestId);
+            }
+            return result.candidates();
+        } catch(RestClientResponseException error) { throw convertHttpError(error.getStatusCode().value(),requestId); }
+          catch(ResourceAccessException error) { throw convertHttpError(isTimeout(error)?504:503,requestId); }
+          catch(RestClientException error) { throw convertHttpError(502,requestId); }
+    }
+
+    private ChatResponse askWithClient(AiChatRequest request,RestClient transport) {
         if (!serviceToken.matches("[!-~]{32,256}")) {
             throw new ChatException(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE",
                     "AI 연결 설정이 준비되지 않았습니다.", request.requestId());
         }
 
         try {
-            ChatResponse response = restClient.post()
+            ChatResponse response = transport.post()
                     .uri("/api/v1/chat")
                     .header("X-AI-Service-Token", serviceToken)
                     .contentType(MediaType.APPLICATION_JSON)

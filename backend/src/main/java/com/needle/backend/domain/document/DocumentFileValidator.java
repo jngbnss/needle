@@ -28,11 +28,12 @@ public class DocumentFileValidator {
         filename = filename.strip();
         if (filename.codePointCount(0, filename.length()) > 255
                 || filename.contains("/") || filename.contains("\\")
-                || !filename.matches("[^\\x00\\p{Cs}]*")) {
+                || !filename.matches("[^\\x00\\p{Cs}\\p{Cc}]*")) {
             throw invalidFile("파일 이름을 확인해주세요.");
         }
-        if (!filename.toLowerCase(Locale.ROOT).endsWith(".txt") || filename.length() <= 4) {
-            throw invalidFile("TXT 파일만 업로드할 수 있습니다.");
+        boolean docx = filename.toLowerCase(Locale.ROOT).endsWith(".docx");
+        if ((!docx && !filename.toLowerCase(Locale.ROOT).endsWith(".txt")) || filename.length() <= (docx ? 5 : 4)) {
+            throw invalidFile("TXT 또는 DOCX 파일만 업로드할 수 있습니다.");
         }
         if (file.getSize() > MAX_SIZE) {
             throw tooLarge();
@@ -43,7 +44,7 @@ public class DocumentFileValidator {
             if (bytes.length > MAX_SIZE) {
                 throw tooLarge();
             }
-            String content = StandardCharsets.UTF_8.newDecoder()
+            String content = docx ? DocxTextExtractor.extract(bytes) : StandardCharsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(bytes)).toString();
@@ -57,7 +58,7 @@ public class DocumentFileValidator {
             if (content.indexOf('\0') >= 0) {
                 throw invalidFile("파일에 사용할 수 없는 문자가 있습니다.");
             }
-            return new ValidatedDocument(filename, content);
+            return new ValidatedDocument(filename, content, bytes);
         } catch (CharacterCodingException exception) {
             throw invalidFile("UTF-8로 저장한 TXT 파일을 선택해주세요.");
         } catch (IOException exception) {

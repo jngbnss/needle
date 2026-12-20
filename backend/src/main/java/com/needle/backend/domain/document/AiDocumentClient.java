@@ -68,6 +68,17 @@ public class AiDocumentClient {
         }
     }
 
+    public void purge(long id,String requestId) {
+        if(!serviceToken.matches("[!-~]{32,256}")) throw error(HttpStatus.SERVICE_UNAVAILABLE,"INDEX_UNAVAILABLE");
+        try {
+            java.util.Map<?,?> result=restClient.post().uri("/api/v1/documents/purge")
+                .header("X-AI-Service-Token",serviceToken).contentType(MediaType.APPLICATION_JSON)
+                .body(java.util.Map.of("documentId",id,"requestId",requestId)).retrieve().body(java.util.Map.class);
+            if(result==null || !requestId.equals(result.get("requestId")) || !(result.get("documentId") instanceof Number)
+                    || ((Number)result.get("documentId")).longValue()!=id) throw error(HttpStatus.BAD_GATEWAY,"INVALID_INDEX_RESPONSE");
+        } catch(RestClientException exception) { throw error(HttpStatus.SERVICE_UNAVAILABLE,"PURGE_UNAVAILABLE"); }
+    }
+
     private DocumentException error(HttpStatus status, String code) {
         return new DocumentException(status, code, "문서 검색 준비를 완료하지 못했습니다. 상태를 확인하고 다시 시도해주세요.");
     }

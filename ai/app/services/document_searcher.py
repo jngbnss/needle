@@ -1,11 +1,20 @@
 import psycopg
 import json
+import os
+import math
 from psycopg.rows import dict_row
 
 from app.services.embedding import EmbeddingClient
 
 
 # 숫자로 바꾼 질문과 비슷한 문서 조각을 최대 top_k개 가져온다.
+def relevance_limit():
+    value = float(os.getenv("AI_MAX_COSINE_DISTANCE", "0.5"))
+    if not math.isfinite(value) or not 0 <= value <= 2:
+        raise ValueError("AI_MAX_COSINE_DISTANCE must be between 0 and 2")
+    return value
+
+
 async def search_similar_chunks(
     database_url: str,  # 연결할 DB 주소
     question_embedding: list[float],  # 질문을 임베딩한 숫자 목록
@@ -38,6 +47,7 @@ async def search_similar_chunks(
             source_location,
             embedding <=> %s::vector AS distance
         FROM ai.document_chunks
+        WHERE embedding <=> %s::vector <= %s
         ORDER BY distance ASC, id ASC
         LIMIT %s
     """
@@ -51,7 +61,7 @@ async def search_similar_chunks(
         # cursor는 DB에 SQL을 보내고 결과를 받는 통로다.
         async with connection.cursor() as cursor:
             # SQL의 %s 자리에 질문 벡터와 개수를 안전하게 전달한다.
-            await cursor.execute(query, (vector_text, top_k))
+            await cursor.execute(query, (vector_text, vector_text, relevance_limit(), top_k))
             # 찾은 문서 조각들을 목록으로 반환한다. 결과가 없으면 []다.
             return await cursor.fetchall()
 
@@ -95,8 +105,9 @@ async def search_uploaded_documents(question, database_url, embedding_client, al
           ON j.document_id = c.document_id AND j.document_version = c.document_version
         JOIN jsonb_to_recordset(%s::jsonb) AS a("documentId" bigint, "documentVersion" integer)
           ON a."documentId" = c.document_id AND a."documentVersion" = c.document_version
+        WHERE c.embedding <=> %s::vector <= %s
         ORDER BY distance ASC, c.id ASC LIMIT %s
     """
     async with await psycopg.AsyncConnection.connect(database_url, autocommit=True, row_factory=dict_row) as db:
-        cursor = await db.execute(query, (vector_text, json.dumps(allowed_documents), top_k))
+        cursor = await db.execute(query, (vector_text, json.dumps(allowed_documents), vector_text, relevance_limit(), top_k))
         return await cursor.fetchall()

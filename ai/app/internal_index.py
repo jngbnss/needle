@@ -13,7 +13,7 @@ from app.dev_chat import ChatError, error_response, read_json
 from app.model_runtime import ModelPreparationError, ModelPreparationTimeout
 from app.services.document_indexer import index_document_content
 from app.services.embedding import EmbeddingClient
-from app.services.uploaded_indexer import IndexBusy, IndexContentConflict
+from app.services.uploaded_indexer import IndexBusy, IndexContentConflict, DocumentPurged
 
 
 PATH = "/api/v1/documents/index"
@@ -44,9 +44,10 @@ def index_database_url():
 
 def validate_document(payload):
     filename = payload.filename
-    if (not filename.strip() or not filename.lower().endswith(".txt")
-            or "/" in filename or "\\" in filename or "\0" in filename):
-        raise ChatError(400, "INVALID_DOCUMENT", "TXT 파일 이름을 확인해주세요.")
+    if (not filename.strip() or not filename.lower().endswith((".txt", ".docx"))
+            or "/" in filename or "\\" in filename or any(ord(c)<32 or 127<=ord(c)<160 for c in filename)
+            or filename.lower() in (".txt", ".docx")):
+        raise ChatError(400, "INVALID_DOCUMENT", "TXT 또는 DOCX 파일 이름을 확인해주세요.")
     try:
         filename.encode("utf-8")
         content_bytes = payload.content.encode("utf-8")
@@ -111,6 +112,8 @@ def install_internal_index(app):
             return error_response(ChatError(504, "TIMEOUT", "문서 처리 시간이 초과되었습니다."), request_id)
         except IndexBusy:
             return error_response(ChatError(429, "BUSY", "같은 문서를 처리 중입니다."), request_id)
+        except DocumentPurged:
+            return error_response(ChatError(410, "DOCUMENT_PURGED", "영구 삭제된 문서입니다."), request_id)
         except IndexContentConflict:
             return error_response(ChatError(409, "INDEX_CONTENT_CONFLICT", "같은 버전의 문서 내용이 다릅니다."), request_id)
         except (psycopg.Error, ModelPreparationError):
